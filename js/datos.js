@@ -34,7 +34,10 @@ const EFIC = {
   HADA: { LUCHA: 2, DRAGON: 2, SINIESTRO: 2, FUEGO: 0.5, VENENO: 0.5, ACERO: 0.5 },
 };
 function eficacia(tipoAtaque, tiposDefensor) {
-  return tiposDefensor.reduce((a, d) => a * ((EFIC[tipoAtaque] || {})[d] ?? 1), 1);
+  const r = tiposDefensor.reduce((a, d) => a * ((EFIC[tipoAtaque] || {})[d] ?? 1), 1);
+  // Pedido de Felipe (04/12/2026): las criaturas AGUA/VENENO (familia de Ajolodo) NO son débiles a TIERRA
+  if (tipoAtaque === 'TIERRA' && tiposDefensor.includes('AGUA') && tiposDefensor.includes('VENENO')) return Math.min(r, 1);
+  return r;
 }
 
 // ===== Movimientos =====
@@ -1566,7 +1569,7 @@ const ESPECIES = {
   },
   zorzaliente: {
     nombre: 'Zorzaliente', tipos: ['FUEGO', 'VOLADOR'], base: { ps: 70, atk: 105, def: 65, vel: 120 }, captura: 45, exp: 200,
-    desc: 'el zorzal de fuego que calienta los bosques en invierno',
+    desc: 'cuando el invierno llega a las llanuras, se juntan en las copas de los árboles y las calientan con su cuerpo',
     movs: [[1, 'picotazo'], [1, 'brasita'], [6, 'rasante'], [12, 'chispa'], [18, 'fogon'], [24, 'vuelo_alto'], [32, 'lavazo'], [40, 'aletazo_igneo'], [48, 'erupcion']],
     sprite: [
       ['e', 16, 30, 7, 1.2, '#4a3020', 's'],
@@ -3021,7 +3024,7 @@ const HABILIDADES = {
   adaptable: { nombre: 'Adaptable', ef: 'adaptable', desc: 'Los ataques de su mismo tipo pegan todavía más.' },
   intimidacion: { nombre: 'Intimidación', ef: 'intimidacion', desc: 'Al entrar asusta al rival y le baja el ATAQUE.' },
   legadoGlaciar: { nombre: 'Legado Glaciar', ef: 'legado', desc: 'Al debilitarse deja un escudo de hielo: el que entra después tiene más DEFENSA.' },
-  humidogenesis: { nombre: 'Humidogénesis', ef: 'humedal', desc: 'Inunda el campo: sus ataques de Agua y Planta pegan más.' },
+  humidogenesis: { nombre: 'Humidogénesis', ef: 'humedal', desc: 'Al entrar inunda el campo: arma un CAMPO DE HUMEDAL.' },
   alasVentisca: { nombre: 'Alas de Ventisca', ef: 'alas', desc: 'Con la vida llena, sus ataques Volador salen primero.' },
   nadoRapido: { nombre: 'Nado Rápido', ef: 'veloz', desc: 'Al entrar a pelear se vuelve más rápido.' },
   clorofila: { nombre: 'Clorofila', ef: 'veloz', desc: 'Con el sol se apura: al entrar se vuelve más rápido.' },
@@ -3107,9 +3110,10 @@ const HAB_ESPECIE = {
   turborush: { n: ['electromotor', 'cuerpoLlama'], o: 'sobrecarga' },
   calderito: { n: ['robustez', 'cuerpoHumo'], o: 'absorbeFuego' }, submaringer: { n: ['llovizna', 'cuerpoHumo'], o: 'geotermica' },
   laninger: { n: ['rocaSolida', 'cuerpoHumo'], o: 'geotermica' },
-  zorzaliente: { n: ['pasoLigero', 'cuerpoLlama'], o: 'impulso' }, // oculta elegida por Claude (25/11) para el huevo especial de Mirta
+  zorzaliente: { n: ['impulso'], o: 'corrienteTermica' }, // de la ficha de Felipe (diapositiva 26)
   celestin: { n: ['colector', 'hidratacion'], o: 'llovizna' }, cobijoso: { n: ['acoso', 'sigiloSombrio'], o: 'colectorAlmas' },
-  yaguaraba: { n: ['cuerpoMaldito', 'intangible'], o: 'colectorAlmas' }, // oculta elegida por Claude (25/11) glaciorka: { n: ['mendicidad', 'nadoRapido'], o: 'pielHelada' },
+  yaguaraba: { n: ['cuerpoMaldito', 'intangible'], o: 'colectorAlmas' }, // oculta elegida por Claude (25/11)
+  glaciorka: { n: ['mendicidad', 'nadoRapido'], o: 'pielHelada' },
   braspuma: { n: ['marLlamas', 'punoFerreo'], o: 'audaz' },
   carpibarro: { n: ['descansoRegio', 'caparazon'], o: 'terruno' }, glyptopampa: { n: ['descansoRegio', 'caparazon'], o: 'terruno' },
   azularza: { n: ['nadoRapido', 'vientoAfin'], o: 'llovizna' },
@@ -3688,6 +3692,102 @@ Object.assign(HAB_ESPECIE, {
   terraluna: { n: ['veloArena', 'curaNatural'], o: 'regeneracion' }, terranella: { n: ['prismaTelurico', 'curaNatural'], o: 'regeneracion' },
 });
 for (const [, , , etapas] of FAMILIAS_LIGA) for (const [id] of etapas) {
+  const h = HAB_ESPECIE[id];
+  ESPECIES[id].habs = typeof h === 'string' ? [h] : h.n;
+  ESPECIES[id].habOculta = typeof h === 'string' ? null : h.o || null;
+}
+
+
+// =====================================================================================
+// ===== 04/12/2026 (pedido de Felipe): ORCUB, BRASIOLO, CINTARROTE, climas, campos =====
+// =====================================================================================
+// Orcub: diapositiva 114 (la anterior a Glaciorka). Brasiolo: diapositiva 25 (la anterior a Zorzaliente).
+// Cintarrote: ficha de imagen en Google Drive (Lucha/Hada, Contra-Envidia).
+Object.assign(MOVS, {
+  puno_suerte: { nombre: 'Puño de la Suerte', tipo: 'LUCHA', pot: 80, prec: 100, pp: 15, punio: true, critAlto: true },
+  danza_cintas: { nombre: 'Danza de Cintas', tipo: 'HADA', pot: 0, prec: 100, pp: 20, ef: 'atk++' },
+  golpe_devastador: { nombre: 'Golpe Devastador', tipo: 'LUCHA', pot: 120, prec: 85, pp: 5, punio: true },
+  // Movimientos que cambian el CLIMA o el CAMPO (los enseña el tutor a cualquier criatura)
+  dia_soleado: { nombre: 'Día Soleado', tipo: 'FUEGO', pot: 0, prec: 100, pp: 5, clima: 'sol' },
+  danza_lluvia: { nombre: 'Danza Lluvia', tipo: 'AGUA', pot: 0, prec: 100, pp: 5, clima: 'lluvia' },
+  tormenta_nieve: { nombre: 'Tormenta de Nieve', tipo: 'HIELO', pot: 0, prec: 100, pp: 5, clima: 'nieve' },
+  campo_pampa: { nombre: 'Campo de Pampa', tipo: 'PLANTA', pot: 0, prec: 100, pp: 5, campo: 'pampa' },
+  campo_montana: { nombre: 'Campo de Montaña', tipo: 'ROCA', pot: 0, prec: 100, pp: 5, campo: 'montana' },
+  campo_humedal: { nombre: 'Campo de Humedal', tipo: 'AGUA', pot: 0, prec: 100, pp: 5, campo: 'humedal' },
+});
+const MOVS_CLIMA = ['dia_soleado', 'danza_lluvia', 'tormenta_nieve', 'campo_pampa', 'campo_montana', 'campo_humedal'];
+Object.assign(HABILIDADES, {
+  corrienteTermica: { nombre: 'Corriente Térmica', ef: 'corrienteTermica', desc: 'Una ola de aire caliente lo rodea: a veces desvía los ataques, más los que le tiran algo.' },
+  refrigeracion: { nombre: 'Refrigeración', ef: 'refrigeracion', desc: 'Sus ataques NORMALES se vuelven de HIELO y pegan un poco más.' },
+  contraEnvidia: { nombre: 'Contra-Envidia', ef: 'contraEnvidia', desc: 'Si el rival le baja algo, sube su ATAQUE y su VELOCIDAD.' },
+});
+Object.assign(ESPECIES, {
+  brasiolo: {
+    nombre: 'Brasiolo', tipos: ['FUEGO', 'VOLADOR'], base: { ps: 45, atk: 60, def: 40, vel: 70 }, captura: 120, exp: 62,
+    desc: 'el pajarito fueguero de pecho rojo que se posa en los árboles secos', evo: { nivel: 26, a: 'zorzaliente' },
+    movs: [[1, 'picotazo'], [1, 'brasita'], [6, 'rasante'], [12, 'chispa'], [18, 'fogon'], [24, 'vuelo_alto']],
+    sprite: [
+      ['e', 16, 30, 7, 1.2, '#5a4030', 's'],
+      ['p', [[20, 19], [28, 17], [27, 21]], '#4a4a52'], ['p', [[26, 16], [31, 11], [29, 18]], '#f88020', 's'], ['p', [[27, 16], [30, 13], [28, 17]], '#f8d040', 's'],
+      ['r', 14, 24, 1, 5, '#3a3030'], ['r', 17, 24, 1, 5, '#3a3030'], ['r', 13, 28, 3, 1, '#3a3030'], ['r', 16, 28, 3, 1, '#3a3030'],
+      ['e', 16, 19, 6.5, 6, '#5a5a66'],
+      ['e', 14.5, 20, 4, 4.5, '#e03020', 's'],
+      ['p', [[13, 21], [14, 17], [15, 21]], '#f8a030', 's'], ['p', [[15, 23], [16, 19], [17, 23]], '#f8a030', 's'],
+      ['p', [[17, 16], [24, 18], [19, 23]], '#46464e'], ['p', [[18, 18], [22, 19], [19, 21]], '#f86020', 's'],
+      ['e', 14, 11, 4.5, 4, '#5a5a66'],
+      ['p', [[14, 8], [17, 3], [18, 8]], '#46464e'], ['p', [[16, 7], [19, 1], [20, 7]], '#f86020', 's'], ['p', [[17, 6], [19, 3], [19, 6]], '#f8d040', 's'],
+      ['p', [[10, 11], [6, 12], [10, 13]], '#f8c040'],
+      ['e', 12.5, 10, 1.4, 1.4, '#f8d040', 's'], ['d', 12, 10, '#202020'],
+    ],
+  },
+  orcub: {
+    nombre: 'Orcub', tipos: ['AGUA', 'HIELO'], base: { ps: 60, atk: 65, def: 55, vel: 55 }, captura: 90, exp: 70,
+    desc: 'el ballenato ártico: juguetón, salta fuera del agua en los golfos y choca contra los témpanos para hacerse fuerte',
+    evo: { nivel: 40, a: 'glaciorka' },
+    movs: [[1, 'embestida'], [1, 'burbujas'], [6, 'escarcha'], [12, 'mordisco'], [18, 'chapuzon'], [24, 'granizo'], [32, 'coletazo_agua'], [38, 'tajo_glacial']],
+    sprite: [
+      ['e', 16, 29, 11, 1.6, '#5a90c8', 's'],
+      ['p', [[15, 13], [17, 5], [20, 8], [19, 14]], '#a8d8f8'], ['p', [[16, 12], [17, 7], [19, 11]], '#e0f4ff', 's'],
+      ['p', [[22, 19], [30, 14], [28, 20], [30, 26], [23, 23]], '#1a2238'],
+      ['e', 15, 20, 9.5, 7, '#1a2238'],
+      ['p', [[6, 21], [14, 23], [23, 21], [16, 27], [9, 26]], '#f4f8fc'],
+      ['e', 9, 16, 2.8, 2.2, '#f4f8fc', 's'],
+      ['e', 9, 16.5, 1.5, 1.6, '#3070d0', 's'], ['d', 9, 16, '#ffffff'],
+      ['p', [[5, 20], [9, 21], [6, 22]], '#f080a0', 's'],
+      ['p', [[12, 24], [8, 29], [15, 26]], '#1a2238'],
+      ['d', 3, 25, '#e0f8ff'], ['d', 27, 28, '#e0f8ff'], ['d', 2, 14, '#e0f8ff'],
+    ],
+  },
+  cintarrote: {
+    nombre: 'Cintarrote', tipos: ['LUCHA', 'HADA'], base: { ps: 78, atk: 118, def: 78, vel: 112 }, captura: 45, exp: 210,
+    desc: 'pelea con un boxeo acrobático y místico: teje cintas rojas de aura en sus puños y es el amuleto de la suerte de la región',
+    movs: [[1, 'punetazo'], [1, 'encanto'], [6, 'pique'], [11, 'golpe_karate'], [16, 'brillo'], [22, 'danza_cintas'], [28, 'puno_suerte'], [34, 'carantona'], [40, 'zarpazo'], [47, 'golpe_devastador']],
+    sprite: [
+      ['e', 16, 30, 8, 1.3, '#5a4a40', 's'],
+      ['p', [[20, 18], [30, 21], [28, 24], [21, 21]], '#e83838', 's'], ['p', [[11, 13], [2, 9], [3, 12], [11, 15]], '#e83838', 's'],
+      ['p', [[12, 8], [8, 0], [11, 1], [14, 7]], '#f4e8d8'], ['p', [[8, 0], [11, 1], [10, 4]], '#d02828', 's'],
+      ['p', [[18, 7], [21, 1], [24, 0], [20, 8]], '#f4e8d8'], ['p', [[24, 0], [21, 1], [22, 4]], '#d02828', 's'],
+      ['p', [[14, 6], [16, 1], [18, 6]], '#5a3a28'],
+      ['p', [[11, 20], [15, 20], [14, 28], [11, 28]], '#f0e4d4'], ['r', 11, 24, 3, 4, '#5a3a28'], ['r', 10, 25, 5, 1, '#d02828', 's'], ['e', 12, 29, 2.5, 1, '#5a3a28'],
+      ['p', [[17, 20], [21, 20], [21, 28], [18, 28]], '#f0e4d4'], ['r', 18, 24, 3, 4, '#5a3a28'], ['r', 17, 25, 5, 1, '#d02828', 's'], ['e', 20, 29, 2.5, 1, '#5a3a28'],
+      ['p', [[11, 18], [21, 18], [22, 24], [10, 24]], '#c02828'], ['r', 11, 20, 10, 1, '#f0c040', 's'], ['r', 12, 22, 8, 1, '#7a1818', 's'], ['d', 13, 23, '#f0c040'], ['d', 19, 23, '#f0c040'],
+      ['e', 16, 15, 4.5, 4.5, '#f4e8d8'], ['p', [[15, 13], [16, 18], [17, 13]], '#5a3a28', 's'],
+      ['p', [[12, 12], [7, 15], [8, 17], [12, 15]], '#f4e8d8'], ['e', 6, 16.5, 2.7, 2.4, '#6a3020'], ['r', 4, 16, 5, 1, '#e03030', 's'],
+      ['p', [[20, 12], [25, 9], [26, 11], [21, 15]], '#f4e8d8'], ['e', 26.5, 9.5, 2.7, 2.4, '#6a3020'], ['r', 25, 9, 4, 1, '#e03030', 's'],
+      ['p', [[11, 11], [21, 11], [19, 14], [13, 14]], '#d02828'], ['p', [[20, 12], [25, 15], [22, 16]], '#d02828'],
+      ['e', 16, 8, 4, 3.6, '#f4e8d8'],
+      ['p', [[12, 7], [14, 6], [15, 8]], '#d02828', 's'], ['p', [[20, 7], [18, 6], [17, 8]], '#d02828', 's'],
+      ['e', 14, 8, 1, 0.9, '#c02020', 's'], ['e', 18, 8, 1, 0.9, '#c02020', 's'],
+      ['e', 16, 10, 1.6, 1.1, '#ffffff', 's'], ['d', 16, 10, '#3a2020'],
+    ],
+  },
+});
+Object.assign(HAB_ESPECIE, {
+  brasiolo: { n: ['cuerpoLlama'], o: 'impulso' },
+  orcub: { n: ['refrigeracion', 'nadoRapido'], o: 'pielHelada' },
+  cintarrote: { n: ['contraEnvidia'] },
+});
+for (const id of ['brasiolo', 'orcub', 'cintarrote', 'zorzaliente', 'glaciorka']) {
   const h = HAB_ESPECIE[id];
   ESPECIES[id].habs = typeof h === 'string' ? [h] : h.n;
   ESPECIES[id].habOculta = typeof h === 'string' ? null : h.o || null;

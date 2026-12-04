@@ -1425,7 +1425,7 @@ const MAPAS = {
     salidas: [{ x: 5, y: 9, a: 'pueblo', ax: 16, ay: 17, dir: 0 }],
     objetos: {
       k: 'Libros sobre criaturas de todas las regiones: la Selva, la Puna, la Patagonia...',
-      c: 'La compu de la Profe. Dice: "REGISTRO DE CRIATURAS CRIOLLAS: en construcción".',
+      c: async () => { await decir('La compu de la Profe. Dice: "REGISTRO DE CRIATURAS CRIOLLAS". Se anota solo cada criatura que ves o atrapás.'); await pantallaRegistro(); },
       p: 'Un helecho gigante de la selva misionera.',
     },
     boleadoras: [{ x: 4, y: 3, id: 'ramoa' }, { x: 5, y: 3, id: 'flamartija' }, { x: 6, y: 3, id: 'ajolodo' }],
@@ -4525,7 +4525,7 @@ async function despertarRegiohm() {
 async function pelearRegiohm() {
   if (!S.equipo.some(m => m.ps > 0)) { await decir('Tus criaturas no tienen energía. ¡Curalas en el CEMIC de PLAZA DE MULAS!'); return; }
   await decir('REGIOHM: ¡¡GROOOOAAAAR!!');
-  const r = await batalla({ salvaje: ['regiohm', 80], legendario: true });
+  const r = await batalla({ salvaje: ['regiohm', 90], legendario: true });
   if (r === 'atrapado') {
     S.flags.regiohmAtrapado = true;
     await decir('Los ojos de REGIOHM volvieron a ser blancos. El TITÁN ahora está tranquilo... ¡y es tu compañero!');
@@ -5380,6 +5380,38 @@ const TEMPLO_INTERIOR = [
 ];
 const LUGAR_GEO_EXTRA = {};
 const NOMBRE_TEMPLO = { mente: 'TEMPLO DE LA MENTE', alma: 'TEMPLO DEL ALMA', poder: 'TEMPLO DEL PODER', realidad: 'TEMPLO DE LA REALIDAD', espacio: 'TEMPLO DEL ESPACIO', tiempo: 'TEMPLO DEL TIEMPO' };
+// Color de la BARRERA de cada templo: el color de su guardián (pedido de Felipe, 04/12/2026; la del ESPACIO es azul)
+const BARRERA = {
+  mente: ['#f070c0', 'ROSADA'], alma: ['#b890f0', 'LILA'], poder: ['#e04020', 'ROJA'],
+  realidad: ['#3a1830', 'NEGRA'], espacio: ['#3070f0', 'AZUL'], tiempo: ['#b8c4cc', 'PLATEADA'],
+};
+function dibujarBarreras(m, cx, cy) {
+  for (const [k, t] of Object.entries(TEMPLOS)) {
+    if (t.ruta !== S.mapa || S.flags['templo_' + k]) continue;
+    const col = BARRERA[k][0];
+    for (const [x, y] of t.barrera) {
+      const px = x * T - cx, py = y * T - cy - 12, alto = T + 12;
+      b.save();
+      // muro de luz del color del guardián, que late
+      b.globalAlpha = 0.55 + 0.25 * Math.sin(tick / 7 + x);
+      b.fillStyle = col; b.fillRect(px, py, T, alto);
+      // rombos de energía que suben
+      b.globalAlpha = 0.85;
+      b.fillStyle = '#ffffff';
+      for (let i = 0; i < 4; i++) {
+        const yy = py + alto - ((tick + i * 7 + x * 5) % alto), xx = px + 3 + (i * 5) % 11;
+        b.fillRect(xx, yy, 1, 1); b.fillRect(xx - 1, yy + 1, 3, 1); b.fillRect(xx, yy + 2, 1, 1);
+      }
+      // bordes brillantes arriba y abajo, y postes a los costados
+      b.globalAlpha = 1;
+      b.fillStyle = col; b.fillRect(px, py, T, 2); b.fillRect(px, py + alto - 2, T, 2);
+      b.fillStyle = '#ffffff'; b.fillRect(px, py, T, 1); b.fillRect(px, py + alto - 1, T, 1);
+      b.fillStyle = '#404048'; b.fillRect(px, py - 2, 2, alto + 2); b.fillRect(px + T - 2, py - 2, 2, alto + 2);
+      b.fillStyle = col; b.fillRect(px, py - 4, 2, 2); b.fillRect(px + T - 2, py - 4, 2, 2);
+      b.restore();
+    }
+  }
+}
 const REGI_DE = { mente: 'regimento', alma: 'regianima', poder: 'regipulso', realidad: 'regifracto', espacio: 'regiorbita', tiempo: 'regicrono' };
 // ruta: de dónde sale el camino; abrir/celdas/llegada: costado de la ruta; barrera: las 2 baldosas antes de la salida que se tapa
 const TEMPLOS = {
@@ -5477,7 +5509,7 @@ for (const [k, t] of Object.entries(TEMPLOS)) {
     prueba: (x, y) => !S.flags['templo_' + k] && t.barrera.some(([bx, by]) => bx === x && by === y),
     accion: async () => {
       ui.flash = 1; await esperar(2); ui.flash = 0;
-      await decir('¡Una BARRERA de luz violeta tapa el camino! Hace un zumbido raro... ¡no se puede pasar!');
+      await decir(`¡Una BARRERA de luz ${BARRERA[k][1]} tapa el camino! Hace un zumbido raro... ¡no se puede pasar!`);
       await decir(`La luz viene de ${t.hacia}. ¿Habrá algo ahí que la está haciendo?`);
       await pasoForzado(t.empuja);
     },
@@ -5517,7 +5549,7 @@ async function escenaTemplo(k) {
   if (!S.equipo.some(m => m.ps > 0)) { curarEquipo(); await decir('Los cristales del templo brillaron y le devolvieron la energía a tus criaturas.'); }
   await decir('...El templo se quedó en silencio. Afuera, algo cambió.');
   await decir(t.anomalia);
-  await decir('La BARRERA violeta del camino se apagó. Ya se puede seguir viaje... pero ¿qué va a pasar ahora?');
+  await decir(`La BARRERA ${BARRERA[k][1]} del camino se apagó. Ya se puede seguir viaje... pero ¿qué va a pasar ahora?`);
   guardar();
 }
 
@@ -6186,6 +6218,11 @@ const ALTOS_MANDOS = [
     antes: ['LAUTARO: Soy LAUTARO, el séptimo ALTO MANDO. Los DRAGONES de la Patagonia me cuidan desde que nací.', 'Si me ganás, solo te queda el OCTAVO... ¡el más fuerte de todos!'],
     gana: 'LAUTARO: Hacía años que nadie le ganaba a mis dragones.', despues: 'LAUTARO: Arriba te espera el OCTAVO ALTO MANDO. Creo que lo conocés...' },
 ];
+// Niveles de la LIGA (pedido de Felipe, 04/12/2026): de 80 a 100. RUFINO arranca en 80, cada uno sube 2 y TOMI termina en 100.
+ALTOS_MANDOS.forEach((a, i) => {
+  const min = Math.min(...a.equipo.map(e => e[1]));
+  a.equipo.forEach(e => { e[1] = Math.min(100, 80 + 2 * i + (e[1] - min)); });
+});
 const LIGA_SALAS = [...ALTOS_MANDOS.map(a => a.sala), 'ligaTomi'];
 function nivelLiga(n) { return S.flags.campeon ? Math.min(100, n + 6) : n; } // la revancha es más fuerte
 
@@ -6304,7 +6341,7 @@ function equipoTomiLiga(primera) {
   }
   // el inicial va último: es su As
   const orden = [...eq.slice(1), eq[0]];
-  const niveles = [84, 85, 85, 86, 86, 88];
+  const niveles = [95, 96, 97, 98, 99, 100];
   return orden.map((id, i) => [id, nivelLiga(niveles[i])]);
 }
 async function primeraCapturaTomi() {
@@ -6445,4 +6482,13 @@ async function verSalonFama() {
   if (!lista.length) { await decir('Una esfera vacía. Acá se guardan los equipos de los CAMPEONES.'); return; }
   const ult = lista[lista.length - 1];
   await decir(`El último equipo CAMPEÓN: ${ult.equipo.map(m => m.nombre + ' Nv' + m.nivel).join(', ')}.`);
+}
+
+// ===== Criaturas nuevas en el pasto (04/12/2026) =====
+// BRASIOLO (se vuelve ZORZALIENTE al 26): en las llanuras pampeanas. ORCUB (se vuelve GLACIORKA al 40): en el mar de la Patagonia.
+// CINTARROTE (Lucha/Hada, amuleto de la suerte de la región): en la Quebrada de Humahuaca y en la Calle Victoria.
+for (const [mapa, id, peso] of [['pampa', 'brasiolo', 5], ['caldenal', 'brasiolo', 8], ['ruta16', 'orcub', 8], ['ruta17', 'orcub', 6],
+  ['ruta5', 'cintarrote', 4], ['victoria3', 'cintarrote', 6]]) {
+  const m = MAPAS[mapa];
+  if (m && m.encuentros && !m.encuentros.lista.some(([e]) => e === id)) m.encuentros.lista.push([id, peso]);
 }

@@ -234,6 +234,7 @@ async function fundido(hacia, cuadros = 12) {
 // ---------- Guardado ----------
 function guardar() {
   try {
+    if (typeof anotarEquipo === 'function') anotarEquipo();
     const datos = JSON.stringify({
       mapa: S.mapa, x: S.x, y: S.y, dir: S.dir, equipo: S.equipo, caja: S.caja, bolsa: S.bolsa, flags: S.flags, plata: S.plata,
     });
@@ -567,11 +568,12 @@ async function encuentroSalvaje() {
 // ---------- Menú principal ----------
 async function menuPrincipal() {
   while (true) {
-    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', 'CERRAR'];
+    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', 'CERRAR'];
     const op = ops[await elegir(ops, { x: 140, y: 4, w: 96 })];
     if (op === 'PELEAR') { await retarAmigo(); return; }
     if (op === 'MULTIJUGADOR') { await menuMultijugador(); continue; }
     if (op === 'VOLVER ATRÁS') { await volverAtras(); continue; }
+    if (op === 'REGISTRO') { await pantallaRegistro(); continue; }
     if (op === 'BICICLETA' || op === 'BAJAR BICI') { await usarBici(); if (S.bici) return; continue; }
     const r = ['EQUIPO', 'MOCHILA', 'GUARDAR', 'MÚSICA: SÍ', 'MÚSICA: NO'].indexOf(op);
     if (r === 0) {
@@ -769,6 +771,12 @@ function movsTutor(m) {
   const tipos = ESPECIES[m.id].tipos;
   for (const [mv, M] of Object.entries(MOVS)) if (tipos.includes(M.tipo) && familiasDeMov(mv) >= 2) poner(mv);
   for (const mv of TUTOR_COMUNES) poner(mv);
+  for (const mv of MOVS_CLIMA) poner(mv);
+  // Pedido de Felipe (04/12/2026): también movimientos de OTROS tipos (menos los especiales de una sola familia),
+  // ordenados por tipo y de menor a mayor potencia
+  const otros = Object.entries(MOVS).filter(([mv, M]) => !tipos.includes(M.tipo) && familiasDeMov(mv) >= 2)
+    .sort((a, c) => a[1].tipo.localeCompare(c[1].tipo) || (a[1].pot || 0) - (c[1].pot || 0));
+  for (const [mv] of otros) poner(mv);
   return L;
 }
 async function menuMovimientos(m) {
@@ -793,6 +801,8 @@ async function listaMovimientos(m, modo) {
     const n = li.items.length;
     if (pressed.up) li.idx = (li.idx - 1 + n) % n;
     if (pressed.down) li.idx = (li.idx + 1) % n;
+    if (pressed.right) li.idx = Math.min(n - 1, li.idx + 6);
+    if (pressed.left) li.idx = Math.max(0, li.idx - 6);
     if (li.idx < li.top) li.top = li.idx;
     if (li.idx >= li.top + 6) li.top = li.idx - 5;
     if (pressed.b) break;
@@ -831,6 +841,8 @@ function descMov(M) {
   else if (M.ef === 'def+') extra = 'Sube su DEFENSA.';
   else if (M.ef === 'atk++') extra = 'Sube mucho su ATAQUE.';
   else if (M.ef === 'cura') extra = 'Recupera la mitad de sus PS.';
+  if (M.clima) extra = { sol: 'Trae un DÍA SOLEADO por 5 turnos.', lluvia: 'Hace LLOVER por 5 turnos.', nieve: 'Hace NEVAR por 5 turnos.' }[M.clima];
+  if (M.campo) extra = 'Arma un ' + CAMPOS[M.campo].nombre + ' por 5 turnos.';
   if (M.prio) extra = (extra ? extra + ' ' : '') + 'Ataca primero.';
   return [p.join('   '), extra];
 }
@@ -1162,6 +1174,7 @@ function dibujarMundo() {
     b.drawImage(EDIF[k], e.x * T - cx, e.y * T - cy);
   }
   for (const it of m.itemsSuelo || []) if (!S.flags['item_' + it.id] && it.x !== undefined) b.drawImage(spriteBoleadora(), it.x * T - cx, it.y * T - cy - 3 + (((tick + it.x * 9) >> 5) % 2 ? -1 : 0));
+  if (typeof dibujarBarreras === 'function') dibujarBarreras(m, cx, cy);
   for (const bo of m.boleadoras || []) {
     if (S.flags.inicial === bo.id || S.flags.inicialTomi === bo.id) continue;
     b.drawImage(spriteBoleadora(), bo.x * T - cx, bo.y * T - cy - 3);
@@ -1253,7 +1266,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN CLANES Y REGIOHM · 23/11', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN REGISTRO Y CLIMAS · 04/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1327,7 +1340,6 @@ function calcularDanio(at, de, mv) {
   if (tieneEf(hd, 'maestroFuego')) extra *= ef > 1 ? 0.7 : 0.5; // muy eficaces -30%, el resto -50%
   if (tieneEf(ha, 'cromolente') && ef < 1) extra *= 2;
   if (tieneEf(ha, 'apuro') && mv.tipo === ha.tipo && at.ps <= at.psMax / 3) extra *= 1.5;
-  if (tieneEf(ha, 'humedal') && (mv.tipo === 'AGUA' || mv.tipo === 'PLANTA')) extra *= 1.3;
   if (tieneEf(ha, 'crisol') && (mv.tipo === 'FUEGO' || mv.tipo === 'ROCA')) extra *= 1.3;
   if (bt.sol > 0 && ['FUEGO', 'TIERRA', 'ROCA'].includes(mv.tipo)) extra *= 1.3;
   if (bt.lluvia > 0 && mv.tipo === 'AGUA') extra *= 1.3;
@@ -1339,6 +1351,8 @@ function calcularDanio(at, de, mv) {
   if (tieneEf(ha, 'pielHelada') && mv.tipo === 'HIELO') extra *= 1.3;
   if (tieneEf(hd, 'pielHelada')) extra *= 0.85;
   if (bt.nieve > 0 && mv.tipo === 'HIELO') extra *= 1.3;
+  if (bt.nieve > 0 && tiposDe(de).includes('HIELO')) extra *= 0.75; // con nieve, las de Hielo aguantan mejor
+  extra *= multCampo(mv.tipo);
   if (tieneEf(ha, 'filoRecio') && mv.corta) extra *= 1.5;
   if (tieneEf(ha, 'templado') && mv.tipo === 'ACERO') extra *= 1.5;
   if (tieneEf(ha, 'cabezaRoca') && mv.tipo === 'ROCA') extra *= 1.2;
@@ -1375,6 +1389,7 @@ async function batalla(op) {
   };
   S.escena = 'batalla';
   let resultado = null;
+  for (const c of equipoRival) anotarVisto(c.id);
   if (ent) {
     bt.entDX = 120;
     await fundido(0, 14);
@@ -1390,6 +1405,7 @@ async function batalla(op) {
     for (let i = 0; i < 24; i++) { bt.rDX = 140 * (1 - (i + 1) / 24); await esperar(1); }
     await decir(`¡Apareció un ${nombreDe(bt.rival)} salvaje!`);
   }
+  await climaDelLugar();
   await sacarPropio(S.equipo.find(m => m.ps > 0));
 
   turnos:
@@ -1486,6 +1502,7 @@ async function batalla(op) {
   S.escena = escenaPrevia === 'batalla' ? 'mundo' : escenaPrevia;
   await fundido(0, 14);
   await revisarEvoluciones();
+  anotarEquipo();
   return resultado;
 }
 
@@ -1645,7 +1662,9 @@ async function animarPS(m) {
   bt.ps[lado] = m.ps;
 }
 async function ejecutarMov(at, de, slot, quien) {
-  const M = MOVS[slot.id];
+  let M = MOVS[slot.id];
+  // REFRIGERACIÓN (Orcub): sus ataques Normales se vuelven de Hielo y pegan un poco más
+  if (M.pot && M.tipo === 'NORMAL' && tieneEf(habDe(at), 'refrigeracion')) M = Object.assign({}, M, { tipo: 'HIELO', pot: Math.round(M.pot * 1.2), _refri: true });
   if (slot.id !== 'forcejeo') slot.pp--;
   await decir(`¡${nombreBatalla(at)} usó ${M.nombre.toUpperCase()}!`, { auto: 34 });
   const dir = quien === 'yo' ? 1 : -1;
@@ -1656,6 +1675,22 @@ async function ejecutarMov(at, de, slot, quien) {
   }
   bt.yDX = 0; bt.rDX = 0;
   if (!(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= M.prec) { await decir('¡Pero falló!', { auto: 40 }); return; }
+  if (M._refri) { await anunciarHab(at); await decir('¡El ataque se volvió de HIELO!', { auto: 40 }); }
+  if (M.clima || M.campo) { // movimientos de CLIMA y de CAMPO
+    if (M.clima) await ponerClima(M.clima); else await ponerCampo(M.campo);
+    return;
+  }
+  // CORRIENTE TÉRMICA (Zorzaliente): el aire caliente desvía ataques. Más los que le tiran algo,
+  // menos los de ráfaga o de lejos, y apenas los de contacto.
+  if (M.pot && tieneEf(habDe(de), 'corrienteTermica')) {
+    const tira = /bomba|bola|semill|piedra|pedrada|burbuj|granizo|disparo|dardo|gema|bala|esfera|lodo/i.test(M.nombre + ' ' + slot.id);
+    const lejos = ['AGUA', 'ELECTRICO', 'HIELO', 'FUEGO', 'PSIQUICO', 'DRAGON'].includes(M.tipo) && !M.punio && !M.corta && !M.muerde;
+    if (azar() < (tira ? 0.5 : lejos ? 0.2 : 0.1)) {
+      await anunciarHab(de);
+      await decir(`¡La ola de aire caliente desvió el ataque de ${nombreBatalla(at)}!`, { auto: 45 });
+      return;
+    }
+  }
   if (M.pot && tieneEf(habDe(de), 'maestroFuego') && ['PLANTA', 'ACERO', 'BICHO', 'HIELO'].includes(M.tipo)) {
     await anunciarHab(de);
     await decir(`¡El escudo de fuego frenó el ataque de ${nombreTipo(M.tipo)}!`, { auto: 50 });
@@ -1764,6 +1799,11 @@ async function ejecutarMov(at, de, slot, quien) {
   if (signo === '-' && objetivo !== at) await competitivo(objetivo);
 }
 async function competitivo(m) {
+  if (m.ps > 0 && tieneEf(habDe(m), 'contraEnvidia')) { // CONTRA-ENVIDIA: si le bajan algo, sube ATAQUE y VELOCIDAD
+    await anunciarHab(m);
+    await cambiarEtapa(m, 'atk', 1); await cambiarEtapa(m, 'vel', 1);
+    return;
+  }
   if (!tieneEf(habDe(m), 'competitivo') || m.ps <= 0) return;
   await anunciarHab(m);
   await cambiarEtapa(m, 'atk', 2);
@@ -1830,7 +1870,7 @@ async function alEntrar(m) {
     await decir('¡Salió un sol que raja la tierra! Los ataques de Fuego, Tierra y Roca pegan más.', { auto: 60 });
   } else if (tieneEf(h, 'humedal')) {
     await anunciarHab(m);
-    await decir('¡El campo se inundó como un humedal del Litoral!', { auto: 50 });
+    await ponerCampo('humedal');
   }
 }
 async function despuesDelGolpe(at, de, M, danio = 0) {
@@ -1883,6 +1923,10 @@ async function finDeTurno() {
   if (bt.sol > 0 && --bt.sol === 0) await decir('El sol fuerte se fue.', { auto: 45 });
   if (bt.lluvia > 0 && --bt.lluvia === 0) await decir('Dejó de llover.', { auto: 45 });
   if (bt.nieve > 0 && --bt.nieve === 0) await decir('Paró de nevar.', { auto: 45 });
+  if (bt.campo && --bt.campo.t <= 0) { const c = CAMPOS[bt.campo.tipo]; bt.campo = null; await decir(c.fin, { auto: 45 }); }
+  if (bt.campo && bt.campo.tipo === 'pampa') { // el pasto de la pampa cura un poquito a las dos
+    for (const m of [bt.yo, bt.rival]) if (m && m.ps > 0 && m.ps < m.psMax) { m.ps = Math.min(m.psMax, m.ps + Math.max(1, Math.floor(m.psMax / 16))); await animarPS(m); }
+  }
   for (const m of [bt.yo, bt.rival]) {
     if (!m || m.ps <= 0) continue;
     const h = habDe(m);
@@ -1908,6 +1952,8 @@ async function finDeTurno() {
 }
 // REGIOHM (diapositiva 197): al final de cada turno las seis gemas giran, cambia su segundo tipo y borra las mejoras del rival
 const CORONA_TIPOS = ['NORMAL', 'HADA', 'SINIESTRO', 'LUCHA', 'ELECTRICO', 'ACERO'];
+// Con cada tipo nuevo, REGIOHM trae un clima o un campo
+const CORONA_CLIMA = { NORMAL: 'pampa', HADA: 'humedal', SINIESTRO: 'nieve', LUCHA: 'montana', ELECTRICO: 'lluvia', ACERO: 'sol' };
 async function coronaInfinito(m) {
   const actual = tiposDe(m)[1];
   const opciones = CORONA_TIPOS.filter(t => t !== actual);
@@ -1915,6 +1961,8 @@ async function coronaInfinito(m) {
   m.et.tipos = ['PSIQUICO', nuevo];
   await anunciarHab(m);
   await decir(`¡Las seis gemas giraron! ${nombreBatalla(m)} ahora es de tipo PSÍQUICO/${nombreTipo(nuevo)}.`, { auto: 60 });
+  const cc = CORONA_CLIMA[nuevo];
+  if (cc) { if (CLIMAS[cc]) await ponerClima(cc, true); else await ponerCampo(cc, true); }
   const otro = m === bt.yo ? bt.rival : bt.yo;
   if (otro && otro.ps > 0 && otro.et && ['atk', 'def', 'vel'].some(k => (otro.et[k] || 0) > 0)) {
     for (const k of ['atk', 'def', 'vel']) if ((otro.et[k] || 0) > 0) otro.et[k] = 0;
@@ -2090,9 +2138,18 @@ function dibujarBatalla() {
   else if (bt.nieve > 0) { g.addColorStop(0, '#e8f0f8'); g.addColorStop(1, '#d0e4f0'); }
   else { g.addColorStop(0, '#f8f0c8'); g.addColorStop(1, '#d8f0b0'); }
   b.fillStyle = g; b.fillRect(0, 0, W, H);
-  b.fillStyle = '#c8e8a0'; b.fillRect(0, 60, W, 52);
-  elipse(b, 176, 64, 48, 11, '#a0d080', '#70a858');
-  elipse(b, 64, 112, 60, 13, '#a0d080', '#70a858');
+  const pc = PISO_CAMPO[bt.campo ? bt.campo.tipo : ''] || PISO_CAMPO[''];
+  if (bt.campo && bt.campo.tipo === 'montana') { // cerros atrás
+    b.fillStyle = '#a89888'; b.beginPath(); b.moveTo(0, 60); b.lineTo(30, 30); b.lineTo(64, 52); b.lineTo(104, 22); b.lineTo(150, 50); b.lineTo(196, 26); b.lineTo(240, 54); b.lineTo(240, 60); b.fill();
+    b.fillStyle = '#f0f0f8'; [[30, 30], [104, 22], [196, 26]].forEach(([x, y]) => { b.beginPath(); b.moveTo(x - 7, y + 7); b.lineTo(x, y); b.lineTo(x + 7, y + 7); b.fill(); });
+  }
+  b.fillStyle = pc[0]; b.fillRect(0, 60, W, 52);
+  if (bt.campo && bt.campo.tipo === 'humedal') { b.fillStyle = '#78b8c8'; for (let i = 0; i < 6; i++) b.fillRect((i * 47 + 9) % W, 70 + (i * 13) % 36, 22, 3); }
+  if (bt.campo && bt.campo.tipo === 'pampa') { b.fillStyle = '#a8a040'; for (let i = 0; i < 24; i++) b.fillRect((i * 37) % W, 62 + (i * 17) % 46, 1, 4); }
+  elipse(b, 176, 64, 48, 11, pc[1], pc[2]);
+  elipse(b, 64, 112, 60, 13, pc[1], pc[2]);
+  if (bt.lluvia > 0) { b.fillStyle = 'rgba(70,100,170,0.55)'; for (let i = 0; i < 40; i++) { const x = (i * 53 + tick * 3) % W, y = (i * 29 + tick * 6) % 112; b.fillRect(x, y, 1, 5); } }
+  if (bt.nieve > 0) { b.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) { const x = (i * 41 + Math.round(Math.sin((tick + i * 20) / 18) * 4)) % W, y = (i * 23 + tick) % 112; b.fillRect(x, y, 2, 2); } }
   if (bt.entVis && bt.ent) b.drawImage(spriteChar(bt.ent.pal, 0, 0), 152 + (bt.entDX || 0), 8, 48, 48);
   if (bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
     const sp = spriteDe(bt.rival);
@@ -2214,6 +2271,7 @@ function dibujar() {
   if (ui.vista) dibujarVista();
   if (ui.equipo) dibujarEquipo();
   if (ui.compu) dibujarCompu();
+  if (ui.registro) dibujarRegistro();
   if (ui.lista) dibujarLista();
   if (ui.mochila) dibujarMochila();
   if (ui.mapaArg) dibujarMapaArg();
@@ -2851,4 +2909,160 @@ async function venderHuevo() {
   S.plata = (S.plata || 0) + VENTA_ESPECIAL.huevo;
   await decir(`¡Vendiste el huevo y ganaste ${plataTxt(VENTA_ESPECIAL.huevo)}!`);
   if (h.regalo) { S.flags.especiales = (S.flags.especiales || 0) + 1; await decir('ALMACENERO: Dicen que la CRIADORA MIRTA tiene otro huevo especial como este... ¡andá a verla!'); }
+}
+
+// =====================================================================================
+// ===== CLIMAS y CAMPOS (pedido de Felipe, 04/12/2026) =====
+// =====================================================================================
+// CLIMA (uno solo a la vez): día soleado, lluvia o nieve. CAMPO (uno solo a la vez): pampa, montaña o humedal.
+// Un clima y un campo pueden estar juntos. Duran 5 turnos; los que pone el LUGAR duran toda la batalla.
+// Se ponen con movimientos (los enseña el tutor), con habilidades (Sequía, Llovizna, Mendicidad, Humidogénesis),
+// con la Corona del Infinito de REGIOHM y, en algunas rutas, por el lugar donde se pelea (CLIMA_LUGAR).
+const CLIMAS = {
+  sol: { nombre: 'DÍA SOLEADO', inicio: '¡Salió un sol que raja la tierra! Los ataques de Fuego, Tierra y Roca pegan más.' },
+  lluvia: { nombre: 'LLUVIA', inicio: '¡Se largó a llover! Los ataques de Agua pegan más y los de Fuego, menos.' },
+  nieve: { nombre: 'NIEVE', inicio: '¡Empezó a nevar! Los ataques de Hielo pegan más y las criaturas de Hielo aguantan mejor.' },
+};
+const CAMPOS = {
+  pampa: { nombre: 'CAMPO DE PAMPA', inicio: '¡El piso se llenó de pasto pampeano! Planta y Normal pegan más, y las dos criaturas se curan un poquito cada turno.',
+    fin: 'El pasto de la pampa se secó.', sube: ['PLANTA', 'NORMAL'], baja: [] },
+  montana: { nombre: 'CAMPO DE MONTAÑA', inicio: '¡Alrededor se levantaron cerros! Los ataques de Roca, Lucha y Volador pegan más.',
+    fin: 'Los cerros se bajaron.', sube: ['ROCA', 'LUCHA', 'VOLADOR'], baja: [] },
+  humedal: { nombre: 'CAMPO DE HUMEDAL', inicio: '¡El campo se inundó como un humedal del Litoral! Agua, Planta y Bicho pegan más, y el Fuego, menos.',
+    fin: 'El humedal se secó.', sube: ['AGUA', 'PLANTA', 'BICHO'], baja: ['FUEGO'] },
+};
+// Color del piso en la batalla: [piso, plataforma, borde]
+const PISO_CAMPO = {
+  '': ['#c8e8a0', '#a0d080', '#70a858'],
+  pampa: ['#d8e098', '#c0c870', '#90983c'],
+  montana: ['#c8b8a0', '#a89880', '#786858'],
+  humedal: ['#a8d8c0', '#80c0a8', '#4a8878'],
+};
+function multCampo(tipo) {
+  if (!bt || !bt.campo) return 1;
+  const c = CAMPOS[bt.campo.tipo];
+  return c.sube.includes(tipo) ? 1.3 : c.baja.includes(tipo) ? 0.7 : 1;
+}
+async function ponerClima(clima, callado, turnos = 5) {
+  if (bt[clima] > 0 && !callado) { await decir(`¡Pero ya hay ${CLIMAS[clima].nombre}!`, { auto: 45 }); return; }
+  bt.sol = 0; bt.lluvia = 0; bt.nieve = 0;
+  bt[clima] = turnos;
+  await decir(CLIMAS[clima].inicio, { auto: 60 });
+}
+async function ponerCampo(campo, callado, turnos = 5) {
+  if (bt.campo && bt.campo.tipo === campo && !callado) { await decir(`¡Pero ya hay un ${CAMPOS[campo].nombre}!`, { auto: 45 }); return; }
+  bt.campo = { tipo: campo, t: turnos };
+  await decir(CAMPOS[campo].inicio, { auto: 60 });
+}
+// Lugares con clima o campo propio (solo en rutas, no en gimnasios ni en la Liga)
+const CLIMA_LUGAR = {
+  pampa: { campo: 'pampa' }, caldenal: { campo: 'pampa' }, victoria4: { campo: 'pampa' }, victoria5: { campo: 'pampa' },
+  sierras: { campo: 'montana' }, quebrada: { campo: 'montana' }, ruta5: { campo: 'montana' }, calchaqui: { campo: 'montana' },
+  quilmes: { campo: 'montana' }, ruta21: { campo: 'montana' }, ruta23: { campo: 'montana' }, victoria1: { campo: 'montana' },
+  victoria2: { campo: 'montana' }, camino_mente: { campo: 'montana' }, ruta24: { campo: 'montana', clima: 'nieve' },
+  ruta2: { campo: 'humedal' }, banado: { campo: 'humedal' }, pantano: { campo: 'humedal' },
+  ruta3: { clima: 'lluvia' }, ruta4: { clima: 'lluvia' }, mocona: { clima: 'lluvia', campo: 'humedal' }, ruta13: { clima: 'lluvia' },
+  glaciar: { clima: 'nieve' }, ruta18: { clima: 'nieve' },
+  talampaya: { clima: 'sol' }, travesia: { clima: 'sol' }, ruta20: { clima: 'sol' }, ruta6: { clima: 'sol' }, pomez: { clima: 'sol' },
+};
+async function climaDelLugar() {
+  const L = CLIMA_LUGAR[S.mapa];
+  if (!L || bt.todos) return;
+  if (L.clima) await ponerClima(L.clima, true, 99);
+  if (L.campo) await ponerCampo(L.campo, true, 99);
+}
+
+// =====================================================================================
+// ===== REGISTRO DE CRIATURAS (catálogo, pedido de Felipe, 04/12/2026) =====
+// =====================================================================================
+// Se anota solo: VISTA cuando aparece en una pelea (salvaje o de entrenador), ATRAPADA cuando está en tu equipo o en la compu
+// (atrapada, nacida de un huevo, regalada o evolucionada). Menú → REGISTRO, o la compu de la Profe Ceibo.
+function registro() { return S.flags.registro || (S.flags.registro = { v: {}, a: {} }); }
+function anotarVisto(id) { if (ESPECIES[id]) registro().v[id] = 1; }
+function anotarEquipo() {
+  if (!S.flags) return;
+  const r = registro();
+  for (const m of [...(S.equipo || []), ...(S.caja || [])]) if (m && ESPECIES[m.id]) { r.v[m.id] = 1; r.a[m.id] = 1; }
+}
+function listaRegistro() { return Object.keys(ESPECIES); }
+// Dónde vive: los mapas con esa criatura en el pasto
+function dondeVive(id) {
+  const r = [];
+  for (const m of Object.values(MAPAS)) if (m.encuentros && m.encuentros.lista.some(([e]) => e === id) && m.nombre) {
+    const n = m.nombre.replace(/^RUTA \d+ · /, '').replace(/^CALLE VICTORIA · /, 'CALLE VICTORIA ');
+    if (!r.includes(n)) r.push(n);
+  }
+  return r;
+}
+async function pantallaRegistro() {
+  anotarEquipo();
+  const L = listaRegistro();
+  ui.registro = { idx: 0, top: 0, L, det: false };
+  while (true) {
+    await esperar(1);
+    const u = ui.registro, n = L.length;
+    if (u.det) { if (pressed.a || pressed.b) u.det = false; continue; }
+    if (pressed.up) u.idx = (u.idx - 1 + n) % n;
+    if (pressed.down) u.idx = (u.idx + 1) % n;
+    if (pressed.right) u.idx = Math.min(n - 1, u.idx + 10);
+    if (pressed.left) u.idx = Math.max(0, u.idx - 10);
+    if (u.idx < u.top) u.top = u.idx;
+    if (u.idx >= u.top + 10) u.top = u.idx - 9;
+    if (pressed.b) break;
+    if (pressed.a && registro().v[L[u.idx]]) u.det = true;
+  }
+  ui.registro = null;
+}
+const _silReg = {};
+function numReg(i) { return 'N°' + String(i + 1).padStart(3, '0'); }
+function dibujarRegistro() {
+  const u = ui.registro, r = registro(), L = u.L;
+  sc.fillStyle = '#b83030'; sc.fillRect(0, 0, W, H);
+  sc.fillStyle = '#c84040'; for (let i = 0; i < H; i += 8) sc.fillRect(0, i, W, 4);
+  const vistas = L.filter(id => r.v[id]).length, atrapadas = L.filter(id => r.a[id]).length;
+  caja(4, 2, 232, 16, 'info');
+  txt('REGISTRO', 10, 6, { t: 7 });
+  txt(`VISTAS ${vistas}   ATRAPADAS ${atrapadas}   DE ${L.length}`, 230, 7, { t: 5, al: 'right', sombra: null, c: '#606060' });
+  const id = L[u.idx], E = ESPECIES[id], visto = !!r.v[id];
+  sc.imageSmoothingEnabled = false;
+  if (u.det && visto) { // ficha completa
+    caja(4, 20, 232, 136, 'normal');
+    sc.drawImage(spriteCriatura(id), 8, 24, 56, 56);
+    txt(numReg(u.idx) + '  ' + E.nombre.toUpperCase(), 68, 26, { t: 7 });
+    E.tipos.forEach((t, j) => { sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(68 + j * 46, 38, 44, 9); txt(nombreTipo(t), 90 + j * 46, 39, { t: 5, c: '#fff', sombra: null, al: 'center' }); });
+    txt(r.a[id] ? 'ATRAPADA' : 'SOLO VISTA', 68, 52, { t: 5, sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
+    if (r.a[id]) {
+      const hs = [...E.habs.map(k => HABILIDADES[k].nombre), ...(E.habOculta ? [HABILIDADES[E.habOculta].nombre + ' (oculta)'] : [])];
+      envolver('HABILIDAD: ' + hs.join(' / '), 160, 5).slice(0, 2).forEach((l, k) => txt(l, 68, 61 + k * 8, { t: 5, sombra: null, c: '#404040' }));
+    }
+    const desc = E.desc ? E.desc.charAt(0).toUpperCase() + E.desc.slice(1) + '.' : '';
+    envolver(desc, 220, 6).slice(0, 4).forEach((l, k) => txt(l, 10, 84 + k * 10, { t: 6, sombra: null }));
+    const d = dondeVive(id);
+    const lugar = d.length ? 'DÓNDE VIVE: ' + d.slice(0, 4).join(', ') + (d.length > 4 ? '...' : '') : 'DÓNDE VIVE: no se la ve en el pasto.';
+    envolver(lugar, 220, 5).slice(0, 2).forEach((l, k) => txt(l, 10, 128 + k * 8, { t: 5, sombra: null, c: '#2a5a8a' }));
+    txt('B: VOLVER', 230, 146, { t: 5, al: 'right', sombra: null, c: '#606060' });
+    return;
+  }
+  caja(4, 20, 132, 136, 'normal');
+  L.slice(u.top, u.top + 10).forEach((k, j) => {
+    const i = u.top + j, y = 26 + j * 13, v = r.v[k];
+    if (i === u.idx) { sc.fillStyle = '#f8e0a0'; sc.fillRect(8, y - 2, 124, 12); }
+    txt(numReg(i), 12, y, { t: 5, sombra: null, c: '#808080' });
+    txt(v ? ESPECIES[k].nombre.toUpperCase() : '-----', 40, y, { t: 6, sombra: null, c: v ? '#383838' : '#a0a0a0' });
+    if (r.a[k]) sc.drawImage(spriteBoleadora(), 122, y - 1, 9, 9);
+  });
+  if (u.top > 0) txt('▲', 130, 21, { t: 6, al: 'right', sombra: null, c: '#808080' });
+  if (u.top + 10 < L.length) txt('▼', 130, 146, { t: 6, al: 'right', sombra: null, c: '#808080' });
+  caja(140, 20, 96, 136, 'info');
+  if (visto) {
+    sc.drawImage(spriteCriatura(id), 156, 26, 64, 64);
+    txt(E.nombre.toUpperCase(), 188, 94, { t: E.nombre.length > 10 ? 5 : 6, al: 'center' });
+    E.tipos.forEach((t, j) => { sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(146 + j * 44, 106, 40, 9); txt(nombreTipo(t).slice(0, 8), 166 + j * 44, 107, { t: 5, c: '#fff', sombra: null, al: 'center' }); });
+    txt(r.a[id] ? 'ATRAPADA' : 'VISTA', 188, 120, { t: 5, al: 'center', sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
+    txt('A: VER FICHA', 188, 140, { t: 5, al: 'center', sombra: null, c: '#606060' });
+  } else {
+    sc.drawImage(_silReg[id] || (_silReg[id] = silueta(spriteCriatura(id), '#584848')), 156, 26, 64, 64);
+    txt('???', 188, 96, { t: 7, al: 'center' });
+    txt('Todavía no la viste.', 188, 120, { t: 5, al: 'center', sombra: null, c: '#606060' });
+  }
 }
