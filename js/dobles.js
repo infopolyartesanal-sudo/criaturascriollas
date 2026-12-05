@@ -116,7 +116,7 @@ async function accionMulti(m, puedeVolver) {
       bt.menu = null;
       const obj = await pantallaMochila(true);
       if (!obj) continue;
-      if (obj === 'boleadora') { await usarObjetoBatalla(obj); continue; }
+      if (OBJETOS[obj].bola) { await usarObjetoBatalla(obj); continue; }
       return { t: 'obj', obj };
     } else if (r === 2) {
       bt.menu = null;

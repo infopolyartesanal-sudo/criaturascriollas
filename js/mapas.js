@@ -5665,9 +5665,9 @@ function anomaliaPaso() {
 const ITEMS_SUELO = [
   ['pampa', 'mate', 2], ['banado', 'boleadora', 3], ['sierras', 'alfajor', 2], ['travesia', 'piedraFuego', 1],
   ['talampaya', 'mate', 3], ['calchaqui', 'piedraHoja', 1], ['ruta4', 'piedraAgua', 1], ['ruta5', 'alfajor', 3],
-  ['ruta6', 'piedraTrueno', 1], ['chaco', 'boleadora', 5], ['ruta2', 'nectarFloral', 1], ['ruta3', 'farolLuz', 1],
+  ['ruta6', 'piedraTrueno', 1], ['chaco', 'superBoleadora', 3], ['ruta2', 'nectarFloral', 1], ['ruta3', 'farolLuz', 1],
   ['minas', 'piedraNoche', 1], ['caldenal', 'velaAnima', 1], ['estepa', 'mate', 5], ['ruta13', 'piedraFuego', 1],
-  ['ruta14', 'alfajor', 5], ['ruta15', 'escamaLuz', 1], ['ruta16', 'piedraAgua', 1], ['ruta17', 'boleadora', 10],
+  ['ruta14', 'alfajor', 5], ['ruta15', 'escamaLuz', 1], ['ruta16', 'piedraAgua', 1], ['ruta17', 'megaBoleadora', 3],
   ['ruta18', 'metalDuro', 1], ['ruta19', 'rocaDura', 1], ['ruta20', 'piedraTrueno', 1], ['ruta21', 'alfajor', 5],
   ['ruta22', 'piedraNoche', 1], ['ruta23', 'mate', 5],
   // COPIAR HABILIDAD (también se compra en el almacén)

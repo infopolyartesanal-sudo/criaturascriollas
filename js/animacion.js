@@ -304,7 +304,7 @@ function dibujarBatalla() {
   dibujarRayos();
   if (bt.bola) {
     b.save(); b.translate(bt.bola.x, bt.bola.y); b.rotate(bt.bola.ang);
-    b.drawImage(spriteBoleadora(), -8, -8); b.restore();
+    b.drawImage(spriteBoleadora(bt.bola.tipo), -8, -8); b.restore();
   }
   b.restore();
   // clima: lluvia y nieve por delante de todo

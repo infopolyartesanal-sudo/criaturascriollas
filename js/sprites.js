@@ -323,20 +323,29 @@ function spriteCriatura(id, espalda, shiny) {
 
 // ===== Boleadora (la "pokebola" criolla) =====
 let _boleadora = null;
-function spriteBoleadora() {
-  if (_boleadora) return _boleadora;
+// Cuatro boleadoras (05/12/2026): cada una con sus colores de bolas y de tiento
+const COLOR_BOLEADORA = {
+  boleadora: ['#c08850', '#6cb4ee', '#5a3a1a'],
+  superBoleadora: ['#4a80e0', '#f0f0f0', '#203a7a'],
+  megaBoleadora: ['#e8c030', '#e03030', '#3a2a10'],
+  boleadoraMaestra: ['#9050d0', '#f8e070', '#2a1040'],
+};
+const _boleadoras = {};
+function spriteBoleadora(tipo = 'boleadora') {
+  if (_boleadoras[tipo]) return _boleadoras[tipo];
+  const [bola, banda, tiento] = COLOR_BOLEADORA[tipo] || COLOR_BOLEADORA.boleadora;
   const P = [
-    ...linea(8, 5, 4, 11, '#5a3a1a'),
-    ...linea(8, 5, 12, 11, '#5a3a1a'),
-    ['e', 8, 4.5, 2.7, 2.7, '#c08850'],
-    ['e', 4, 11.5, 2.7, 2.7, '#c08850'],
-    ['e', 12, 11.5, 2.7, 2.7, '#c08850'],
-    ['r', 5, 4, 6, 1, '#6cb4ee', 'c'],
-    ['r', 1, 11, 6, 1, '#6cb4ee', 'c'],
-    ['r', 9, 11, 6, 1, '#6cb4ee', 'c'],
+    ...linea(8, 5, 4, 11, tiento),
+    ...linea(8, 5, 12, 11, tiento),
+    ['e', 8, 4.5, 2.7, 2.7, bola],
+    ['e', 4, 11.5, 2.7, 2.7, bola],
+    ['e', 12, 11.5, 2.7, 2.7, bola],
+    ['r', 5, 4, 6, 1, banda, 'c'],
+    ['r', 1, 11, 6, 1, banda, 'c'],
+    ['r', 9, 11, 6, 1, banda, 'c'],
   ];
-  _boleadora = rasterizar(16, P);
-  return _boleadora;
+  if (tipo === 'boleadoraMaestra') P.push(['d', 8, 4, '#ffffff'], ['d', 4, 11, '#ffffff'], ['d', 12, 11, '#ffffff']);
+  return (_boleadoras[tipo] = rasterizar(16, P));
 }
 
 // ===== Baldosas del mapa (16x16) =====

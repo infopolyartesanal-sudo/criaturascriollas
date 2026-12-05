@@ -164,7 +164,7 @@ function spritePJ(pal, dir, frame) {
 }
 
 // Dibuja un personaje con los pies (centro) en (x, y), en el contexto que sea. ancho = 16 por defecto.
-function pintarPJ(g, pal, dir, frame, x, y, ancho = 16) {
+function pintarPJsuave(g, pal, dir, frame, x, y, ancho = 16) {
   const s = ancho / PJ_W, img = spritePJ(pal, dir, frame);
   const suave = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -176,4 +176,57 @@ function capa(fn) { (ui._capa = ui._capa || []).push(fn); }
 function pintarCapa() {
   if (!ui._capa) return;
   for (const f of ui._capa) { sc.save(); f(sc); sc.restore(); }
+}
+
+// ===== Versión PIXEL-ART (pedido de Felipe, 05/12/2026: "mejor como antes en pixel-art pero más grandes") =====
+// El mismo personaje chibi pasado a píxeles de verdad: 32x44 píxeles (el doble que los primeros),
+// colores planos por zonas, sin bordes borrosos, y un contorno oscuro de 1 píxel.
+// Se pinta con píxeles enteros (2, 3 o 4 puntos de pantalla por píxel), así se ve nítido.
+const PX_W = 32, PX_H = 44, PX_PIES = 43;
+const _cachePX = {};
+function spritePX(pal, dir, frame) {
+  const clave = pal.id + '_' + dir + '_' + frame;
+  if (_cachePX[clave]) return _cachePX[clave];
+  const c = nuevoCanvas(PX_W, PX_H), g = c.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(spritePJ(pal, dir, frame), 0, 0, PX_W, PX_H);
+  const img = g.getImageData(0, 0, PX_W, PX_H), d = img.data;
+  const llen = new Uint8Array(PX_W * PX_H);
+  // 1) sin semitransparencias: o está o no está; colores en escalones (se ven "pintados a mano")
+  const esc = v => Math.min(255, Math.round(v / 24) * 24);
+  for (let i = 0; i < PX_W * PX_H; i++) {
+    const k = i * 4;
+    if (d[k + 3] >= 120) {
+      const a = d[k + 3] / 255;
+      d[k] = esc(d[k] / a); d[k + 1] = esc(d[k + 1] / a); d[k + 2] = esc(d[k + 2] / a); d[k + 3] = 255; llen[i] = 1;
+    } else d[k + 3] = 0;
+  }
+  // 2) contorno de 1 píxel: el color de al lado, bien oscuro
+  const sal = new Uint8ClampedArray(d);
+  for (let y = 0; y < PX_H; y++) for (let x = 0; x < PX_W; x++) {
+    const i = y * PX_W + x;
+    if (llen[i]) continue;
+    let v = -1;
+    for (const [a, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + a, yy = y + b2;
+      if (xx >= 0 && yy >= 0 && xx < PX_W && yy < PX_H && llen[yy * PX_W + xx]) { v = (yy * PX_W + xx) * 4; break; }
+    }
+    if (v >= 0) { const k = i * 4; sal[k] = d[v] * 0.32; sal[k + 1] = d[v + 1] * 0.32; sal[k + 2] = d[v + 2] * 0.36; sal[k + 3] = 255; }
+  }
+  img.data.set(sal);
+  g.putImageData(img, 0, 0);
+  return (_cachePX[clave] = c);
+}
+// Píxeles de pantalla por píxel del dibujo: número entero para que todos los píxeles midan igual
+function escalaPX(ancho) { return Math.max(1, Math.round((ESC * ancho) / PX_W)) / ESC; }
+// Reemplaza a pintarPJ: ahora todos los personajes son de pixel-art
+function pintarPJ(g, pal, dir, frame, x, y, ancho = 22) {
+  const img = spritePX(pal, dir, frame);
+  const s = g === sc ? escalaPX(ancho) : ancho / PX_W;
+  const w = PX_W * s, h = PX_H * s;
+  const suave = g.imageSmoothingEnabled;
+  g.imageSmoothingEnabled = false;
+  const r = v => (g === sc ? Math.round(v * ESC) / ESC : Math.round(v));
+  g.drawImage(img, r(x - w / 2), r(y - PX_PIES * s), w, h);
+  g.imageSmoothingEnabled = suave;
 }

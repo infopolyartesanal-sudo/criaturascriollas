@@ -431,20 +431,29 @@ function spriteCriatura(id, espalda, shiny) {
 
 // ===== Boleadora (la "pokebola" criolla) =====
 let _boleadora = null;
-function spriteBoleadora() {
-  if (_boleadora) return _boleadora;
+// Cuatro boleadoras (05/12/2026): cada una con sus colores de bolas y de tiento
+const COLOR_BOLEADORA = {
+  boleadora: ['#c08850', '#6cb4ee', '#5a3a1a'],
+  superBoleadora: ['#4a80e0', '#f0f0f0', '#203a7a'],
+  megaBoleadora: ['#e8c030', '#e03030', '#3a2a10'],
+  boleadoraMaestra: ['#9050d0', '#f8e070', '#2a1040'],
+};
+const _boleadoras = {};
+function spriteBoleadora(tipo = 'boleadora') {
+  if (_boleadoras[tipo]) return _boleadoras[tipo];
+  const [bola, banda, tiento] = COLOR_BOLEADORA[tipo] || COLOR_BOLEADORA.boleadora;
   const P = [
-    ...linea(8, 5, 4, 11, '#5a3a1a'),
-    ...linea(8, 5, 12, 11, '#5a3a1a'),
-    ['e', 8, 4.5, 2.7, 2.7, '#c08850'],
-    ['e', 4, 11.5, 2.7, 2.7, '#c08850'],
-    ['e', 12, 11.5, 2.7, 2.7, '#c08850'],
-    ['r', 5, 4, 6, 1, '#6cb4ee', 'c'],
-    ['r', 1, 11, 6, 1, '#6cb4ee', 'c'],
-    ['r', 9, 11, 6, 1, '#6cb4ee', 'c'],
+    ...linea(8, 5, 4, 11, tiento),
+    ...linea(8, 5, 12, 11, tiento),
+    ['e', 8, 4.5, 2.7, 2.7, bola],
+    ['e', 4, 11.5, 2.7, 2.7, bola],
+    ['e', 12, 11.5, 2.7, 2.7, bola],
+    ['r', 5, 4, 6, 1, banda, 'c'],
+    ['r', 1, 11, 6, 1, banda, 'c'],
+    ['r', 9, 11, 6, 1, banda, 'c'],
   ];
-  _boleadora = rasterizar(16, P);
-  return _boleadora;
+  if (tipo === 'boleadoraMaestra') P.push(['d', 8, 4, '#ffffff'], ['d', 4, 11, '#ffffff'], ['d', 12, 11, '#ffffff']);
+  return (_boleadoras[tipo] = rasterizar(16, P));
 }
 
 // ===== Baldosas del mapa (16x16) =====
@@ -915,7 +924,10 @@ const MOVS = {
 // ===== Objetos =====
 // precio: lo que sale en el ALMACÉN (en pesos). piedra: sirve para hacer evolucionar (ver evoPiedra en las especies)
 const OBJETOS = {
-  boleadora: { nombre: 'BOLEADORA', precio: 200, desc: 'Sirve para atrapar criaturas salvajes.' },
+  boleadora: { nombre: 'BOLEADORA', precio: 200, bola: 1, desc: 'Sirve para atrapar criaturas salvajes.' },
+  superBoleadora: { nombre: 'SÚPER BOLEADORA', precio: 600, bola: 1.5, desc: 'Atrapa mejor que la común (x1,5).' },
+  megaBoleadora: { nombre: 'MEGA BOLEADORA', precio: 1200, bola: 2, desc: 'Atrapa el doble de bien que la común.' },
+  boleadoraMaestra: { nombre: 'BOLEADORA MAESTRA', precio: 25000, bola: 255, maestra: true, desc: 'No falla nunca. Es la única que atrapa LEGENDARIOS.' },
   mate: { nombre: 'MATE', precio: 150, desc: 'Bien cebado. Recupera 20 PS.', cura: 20 },
   alfajor: { nombre: 'ALFAJOR', precio: 350, desc: 'De dulce de leche. Recupera 50 PS.', cura: 50 },
   piedraNoche: { nombre: 'PIEDRA NOCHE', precio: 2500, piedra: true, desc: 'Una piedra oscura como la noche. Hace evolucionar a GARKOL y a FAEVE.' },
@@ -942,7 +954,7 @@ const TUTOR = {
   dracobrasa: ['garra_metal'],
   flamartija: ['garra_metal'],
 };
-const TIENDA = ['boleadora', 'mate', 'alfajor', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
+const TIENDA = ['boleadora', 'superBoleadora', 'megaBoleadora', 'boleadoraMaestra', 'mate', 'alfajor', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
 
 // ===== Especies =====
 // base: ps, atk, def, vel
@@ -10295,9 +10307,9 @@ function anomaliaPaso() {
 const ITEMS_SUELO = [
   ['pampa', 'mate', 2], ['banado', 'boleadora', 3], ['sierras', 'alfajor', 2], ['travesia', 'piedraFuego', 1],
   ['talampaya', 'mate', 3], ['calchaqui', 'piedraHoja', 1], ['ruta4', 'piedraAgua', 1], ['ruta5', 'alfajor', 3],
-  ['ruta6', 'piedraTrueno', 1], ['chaco', 'boleadora', 5], ['ruta2', 'nectarFloral', 1], ['ruta3', 'farolLuz', 1],
+  ['ruta6', 'piedraTrueno', 1], ['chaco', 'superBoleadora', 3], ['ruta2', 'nectarFloral', 1], ['ruta3', 'farolLuz', 1],
   ['minas', 'piedraNoche', 1], ['caldenal', 'velaAnima', 1], ['estepa', 'mate', 5], ['ruta13', 'piedraFuego', 1],
-  ['ruta14', 'alfajor', 5], ['ruta15', 'escamaLuz', 1], ['ruta16', 'piedraAgua', 1], ['ruta17', 'boleadora', 10],
+  ['ruta14', 'alfajor', 5], ['ruta15', 'escamaLuz', 1], ['ruta16', 'piedraAgua', 1], ['ruta17', 'megaBoleadora', 3],
   ['ruta18', 'metalDuro', 1], ['ruta19', 'rocaDura', 1], ['ruta20', 'piedraTrueno', 1], ['ruta21', 'alfajor', 5],
   ['ruta22', 'piedraNoche', 1], ['ruta23', 'mate', 5],
   // COPIAR HABILIDAD (también se compra en el almacén)
@@ -12777,7 +12789,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN PERSONAJES NUEVOS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PIXEL-ART Y BOLEADORAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -13548,10 +13560,15 @@ async function aprender(m, mvId) {
 
 async function usarObjetoBatalla(obj) {
   const o = OBJETOS[obj];
-  if (obj === 'boleadora') {
+  if (o.bola) { // cualquiera de las cuatro boleadoras
     if (bt.tipo === 'entrenador') { await decir('¡No se puede atrapar la criatura de otro entrenador!'); return 'nada'; }
-    if (bt.sinCaptura) { await decir('¡REGIOHM es demasiado poderoso! La BOLEADORA ni lo toca. Hay que ganarle.'); return 'nada'; }
-    return await tirarBoleadora();
+    if (bt.sinCaptura) { await decir(`¡REGIOHM es demasiado poderoso! La ${o.nombre} ni lo toca. Hay que ganarle.`); return 'nada'; }
+    if (esLegendario(bt.rival.id) && !o.maestra) {
+      await decir(`¡${nombreDe(bt.rival)} es LEGENDARIO! Una ${o.nombre} no le hace nada.`);
+      await decir('A los legendarios solo los atrapa la BOLEADORA MAESTRA.');
+      return 'nada';
+    }
+    return await tirarBoleadora(obj);
   }
   if (o.cura) {
     const m = bt.yo;
@@ -13566,12 +13583,15 @@ async function usarObjetoBatalla(obj) {
   await decir('¡Ahora no se puede usar eso!');
   return 'nada';
 }
-async function tirarBoleadora() {
-  S.bolsa.boleadora--;
-  await decir('¡Felipe revoleó una BOLEADORA!', { auto: 24 });
+// Legendarios (esLegendario, más abajo): solo los atrapa la BOLEADORA MAESTRA
+async function tirarBoleadora(tipo = 'boleadora') {
+  const o = OBJETOS[tipo];
+  S.bolsa[tipo]--;
+  await decir(`¡Felipe revoleó una ${o.nombre}!`, { auto: 24 });
   const f = bt.rival;
-  const a = ((3 * f.psMax - 2 * f.ps) * ESPECIES[f.id].captura) / (3 * f.psMax);
-  const p = Math.min(1, a / 255 + (f.nivel < 6 ? 0.1 : 0));
+  // cada boleadora multiplica la chance: común x1, súper x1,5, mega x2, maestra no falla
+  const a = ((3 * f.psMax - 2 * f.ps) * ESPECIES[f.id].captura * o.bola) / (3 * f.psMax);
+  const p = o.maestra ? 1 : Math.min(1, a / 255 + (f.nivel < 6 ? 0.1 : 0));
   const q = Math.pow(p, 1 / 3);
   let sacudidas = 0;
   while (sacudidas < 3 && Math.random() < q) sacudidas++;
@@ -13579,12 +13599,12 @@ async function tirarBoleadora() {
   // vuelo
   for (let i = 0; i <= 26; i++) {
     const t = i / 26;
-    bt.bola = { x: 50 + (176 - 50) * t, y: 100 - Math.sin(t * Math.PI) * 70 + (34 - 100) * t, ang: i * 0.6 };
+    bt.bola = { x: 50 + (176 - 50) * t, y: 100 - Math.sin(t * Math.PI) * 70 + (34 - 100) * t, ang: i * 0.6, tipo };
     await esperar(1);
   }
   bt.blanco.r = 8; await esperar(6);
   bt.rivalVis = false; bt.blanco.r = 0;
-  for (let i = 0; i <= 10; i++) { bt.bola = { x: 176, y: 34 + i * 2.4, ang: 0 }; await esperar(1); }
+  for (let i = 0; i <= 10; i++) { bt.bola = { x: 176, y: 34 + i * 2.4, ang: 0, tipo }; await esperar(1); }
   for (let s = 0; s < Math.min(sacudidas, 3); s++) {
     await esperar(16);
     for (let i = 0; i < 12; i++) { bt.bola.ang = Math.sin(i / 12 * Math.PI * 2) * 0.5; await esperar(1); }
@@ -15336,7 +15356,7 @@ async function accionMulti(m, puedeVolver) {
       bt.menu = null;
       const obj = await pantallaMochila(true);
       if (!obj) continue;
-      if (obj === 'boleadora') { await usarObjetoBatalla(obj); continue; }
+      if (OBJETOS[obj].bola) { await usarObjetoBatalla(obj); continue; }
       return { t: 'obj', obj };
     } else if (r === 2) {
       bt.menu = null;
@@ -15964,7 +15984,7 @@ function dibujarBatalla() {
   dibujarRayos();
   if (bt.bola) {
     b.save(); b.translate(bt.bola.x, bt.bola.y); b.rotate(bt.bola.ang);
-    b.drawImage(spriteBoleadora(), -8, -8); b.restore();
+    b.drawImage(spriteBoleadora(bt.bola.tipo), -8, -8); b.restore();
   }
   b.restore();
   // clima: lluvia y nieve por delante de todo
@@ -16609,7 +16629,7 @@ function spritePJ(pal, dir, frame) {
 }
 
 // Dibuja un personaje con los pies (centro) en (x, y), en el contexto que sea. ancho = 16 por defecto.
-function pintarPJ(g, pal, dir, frame, x, y, ancho = 16) {
+function pintarPJsuave(g, pal, dir, frame, x, y, ancho = 16) {
   const s = ancho / PJ_W, img = spritePJ(pal, dir, frame);
   const suave = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -16621,6 +16641,59 @@ function capa(fn) { (ui._capa = ui._capa || []).push(fn); }
 function pintarCapa() {
   if (!ui._capa) return;
   for (const f of ui._capa) { sc.save(); f(sc); sc.restore(); }
+}
+
+// ===== Versión PIXEL-ART (pedido de Felipe, 05/12/2026: "mejor como antes en pixel-art pero más grandes") =====
+// El mismo personaje chibi pasado a píxeles de verdad: 32x44 píxeles (el doble que los primeros),
+// colores planos por zonas, sin bordes borrosos, y un contorno oscuro de 1 píxel.
+// Se pinta con píxeles enteros (2, 3 o 4 puntos de pantalla por píxel), así se ve nítido.
+const PX_W = 32, PX_H = 44, PX_PIES = 43;
+const _cachePX = {};
+function spritePX(pal, dir, frame) {
+  const clave = pal.id + '_' + dir + '_' + frame;
+  if (_cachePX[clave]) return _cachePX[clave];
+  const c = nuevoCanvas(PX_W, PX_H), g = c.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(spritePJ(pal, dir, frame), 0, 0, PX_W, PX_H);
+  const img = g.getImageData(0, 0, PX_W, PX_H), d = img.data;
+  const llen = new Uint8Array(PX_W * PX_H);
+  // 1) sin semitransparencias: o está o no está; colores en escalones (se ven "pintados a mano")
+  const esc = v => Math.min(255, Math.round(v / 24) * 24);
+  for (let i = 0; i < PX_W * PX_H; i++) {
+    const k = i * 4;
+    if (d[k + 3] >= 120) {
+      const a = d[k + 3] / 255;
+      d[k] = esc(d[k] / a); d[k + 1] = esc(d[k + 1] / a); d[k + 2] = esc(d[k + 2] / a); d[k + 3] = 255; llen[i] = 1;
+    } else d[k + 3] = 0;
+  }
+  // 2) contorno de 1 píxel: el color de al lado, bien oscuro
+  const sal = new Uint8ClampedArray(d);
+  for (let y = 0; y < PX_H; y++) for (let x = 0; x < PX_W; x++) {
+    const i = y * PX_W + x;
+    if (llen[i]) continue;
+    let v = -1;
+    for (const [a, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + a, yy = y + b2;
+      if (xx >= 0 && yy >= 0 && xx < PX_W && yy < PX_H && llen[yy * PX_W + xx]) { v = (yy * PX_W + xx) * 4; break; }
+    }
+    if (v >= 0) { const k = i * 4; sal[k] = d[v] * 0.32; sal[k + 1] = d[v + 1] * 0.32; sal[k + 2] = d[v + 2] * 0.36; sal[k + 3] = 255; }
+  }
+  img.data.set(sal);
+  g.putImageData(img, 0, 0);
+  return (_cachePX[clave] = c);
+}
+// Píxeles de pantalla por píxel del dibujo: número entero para que todos los píxeles midan igual
+function escalaPX(ancho) { return Math.max(1, Math.round((ESC * ancho) / PX_W)) / ESC; }
+// Reemplaza a pintarPJ: ahora todos los personajes son de pixel-art
+function pintarPJ(g, pal, dir, frame, x, y, ancho = 22) {
+  const img = spritePX(pal, dir, frame);
+  const s = g === sc ? escalaPX(ancho) : ancho / PX_W;
+  const w = PX_W * s, h = PX_H * s;
+  const suave = g.imageSmoothingEnabled;
+  g.imageSmoothingEnabled = false;
+  const r = v => (g === sc ? Math.round(v * ESC) / ESC : Math.round(v));
+  g.drawImage(img, r(x - w / 2), r(y - PX_PIES * s), w, h);
+  g.imageSmoothingEnabled = suave;
 }
 </script>
 <script>

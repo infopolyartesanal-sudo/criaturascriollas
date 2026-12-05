@@ -1293,7 +1293,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN PERSONAJES NUEVOS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PIXEL-ART Y BOLEADORAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -2064,10 +2064,15 @@ async function aprender(m, mvId) {
 
 async function usarObjetoBatalla(obj) {
   const o = OBJETOS[obj];
-  if (obj === 'boleadora') {
+  if (o.bola) { // cualquiera de las cuatro boleadoras
     if (bt.tipo === 'entrenador') { await decir('¡No se puede atrapar la criatura de otro entrenador!'); return 'nada'; }
-    if (bt.sinCaptura) { await decir('¡REGIOHM es demasiado poderoso! La BOLEADORA ni lo toca. Hay que ganarle.'); return 'nada'; }
-    return await tirarBoleadora();
+    if (bt.sinCaptura) { await decir(`¡REGIOHM es demasiado poderoso! La ${o.nombre} ni lo toca. Hay que ganarle.`); return 'nada'; }
+    if (esLegendario(bt.rival.id) && !o.maestra) {
+      await decir(`¡${nombreDe(bt.rival)} es LEGENDARIO! Una ${o.nombre} no le hace nada.`);
+      await decir('A los legendarios solo los atrapa la BOLEADORA MAESTRA.');
+      return 'nada';
+    }
+    return await tirarBoleadora(obj);
   }
   if (o.cura) {
     const m = bt.yo;
@@ -2082,12 +2087,15 @@ async function usarObjetoBatalla(obj) {
   await decir('¡Ahora no se puede usar eso!');
   return 'nada';
 }
-async function tirarBoleadora() {
-  S.bolsa.boleadora--;
-  await decir('¡Felipe revoleó una BOLEADORA!', { auto: 24 });
+// Legendarios (esLegendario, más abajo): solo los atrapa la BOLEADORA MAESTRA
+async function tirarBoleadora(tipo = 'boleadora') {
+  const o = OBJETOS[tipo];
+  S.bolsa[tipo]--;
+  await decir(`¡Felipe revoleó una ${o.nombre}!`, { auto: 24 });
   const f = bt.rival;
-  const a = ((3 * f.psMax - 2 * f.ps) * ESPECIES[f.id].captura) / (3 * f.psMax);
-  const p = Math.min(1, a / 255 + (f.nivel < 6 ? 0.1 : 0));
+  // cada boleadora multiplica la chance: común x1, súper x1,5, mega x2, maestra no falla
+  const a = ((3 * f.psMax - 2 * f.ps) * ESPECIES[f.id].captura * o.bola) / (3 * f.psMax);
+  const p = o.maestra ? 1 : Math.min(1, a / 255 + (f.nivel < 6 ? 0.1 : 0));
   const q = Math.pow(p, 1 / 3);
   let sacudidas = 0;
   while (sacudidas < 3 && Math.random() < q) sacudidas++;
@@ -2095,12 +2103,12 @@ async function tirarBoleadora() {
   // vuelo
   for (let i = 0; i <= 26; i++) {
     const t = i / 26;
-    bt.bola = { x: 50 + (176 - 50) * t, y: 100 - Math.sin(t * Math.PI) * 70 + (34 - 100) * t, ang: i * 0.6 };
+    bt.bola = { x: 50 + (176 - 50) * t, y: 100 - Math.sin(t * Math.PI) * 70 + (34 - 100) * t, ang: i * 0.6, tipo };
     await esperar(1);
   }
   bt.blanco.r = 8; await esperar(6);
   bt.rivalVis = false; bt.blanco.r = 0;
-  for (let i = 0; i <= 10; i++) { bt.bola = { x: 176, y: 34 + i * 2.4, ang: 0 }; await esperar(1); }
+  for (let i = 0; i <= 10; i++) { bt.bola = { x: 176, y: 34 + i * 2.4, ang: 0, tipo }; await esperar(1); }
   for (let s = 0; s < Math.min(sacudidas, 3); s++) {
     await esperar(16);
     for (let i = 0; i < 12; i++) { bt.bola.ang = Math.sin(i / 12 * Math.PI * 2) * 0.5; await esperar(1); }

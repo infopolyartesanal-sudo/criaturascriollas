@@ -161,7 +161,10 @@ const MOVS = {
 // ===== Objetos =====
 // precio: lo que sale en el ALMACÉN (en pesos). piedra: sirve para hacer evolucionar (ver evoPiedra en las especies)
 const OBJETOS = {
-  boleadora: { nombre: 'BOLEADORA', precio: 200, desc: 'Sirve para atrapar criaturas salvajes.' },
+  boleadora: { nombre: 'BOLEADORA', precio: 200, bola: 1, desc: 'Sirve para atrapar criaturas salvajes.' },
+  superBoleadora: { nombre: 'SÚPER BOLEADORA', precio: 600, bola: 1.5, desc: 'Atrapa mejor que la común (x1,5).' },
+  megaBoleadora: { nombre: 'MEGA BOLEADORA', precio: 1200, bola: 2, desc: 'Atrapa el doble de bien que la común.' },
+  boleadoraMaestra: { nombre: 'BOLEADORA MAESTRA', precio: 25000, bola: 255, maestra: true, desc: 'No falla nunca. Es la única que atrapa LEGENDARIOS.' },
   mate: { nombre: 'MATE', precio: 150, desc: 'Bien cebado. Recupera 20 PS.', cura: 20 },
   alfajor: { nombre: 'ALFAJOR', precio: 350, desc: 'De dulce de leche. Recupera 50 PS.', cura: 50 },
   piedraNoche: { nombre: 'PIEDRA NOCHE', precio: 2500, piedra: true, desc: 'Una piedra oscura como la noche. Hace evolucionar a GARKOL y a FAEVE.' },
@@ -188,7 +191,7 @@ const TUTOR = {
   dracobrasa: ['garra_metal'],
   flamartija: ['garra_metal'],
 };
-const TIENDA = ['boleadora', 'mate', 'alfajor', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
+const TIENDA = ['boleadora', 'superBoleadora', 'megaBoleadora', 'boleadoraMaestra', 'mate', 'alfajor', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
 
 // ===== Especies =====
 // base: ps, atk, def, vel
