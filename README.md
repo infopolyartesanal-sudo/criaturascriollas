@@ -45,7 +45,7 @@ Antes: https://criaturascriollas.netlify.app
 python3 construir.py
 ```
 
-Arma `dist/index.html` y `docs/index.html`. GitHub Pages publica `docs/` solo al hacer push a `main`.
+Arma `index.html` (portal con dos partes), `juego.html` (el juego) y `serie.html` (la serie animada, fuentes en `serie/`) en `dist/`, `docs/` y la raíz. GitHub Pages publica solo al hacer push a `main`.
 
 ## Movimientos: NIVEL y TUTOR
 

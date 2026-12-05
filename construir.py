@@ -36,19 +36,33 @@ def construir():
         with open(os.path.join(RAIZ, 'js', nombre), encoding='utf-8') as fh:
             bloques.append(f'<script>\n// ===== {nombre} =====\n{fh.read()}</script>\n')
     html = re.sub(r'(<!--JS:[\w.]+-->\n)+', lambda m: ''.join(bloques), html, count=1)
-    os.makedirs(os.path.join(RAIZ, 'dist'), exist_ok=True)
-    salida = os.path.join(RAIZ, 'dist', 'index.html')
-    with open(salida, 'w', encoding='utf-8') as fh:
-        fh.write(html)
-    # Copia para GitHub Pages (Settings → Pages → rama main, carpeta /docs)
-    os.makedirs(os.path.join(RAIZ, 'docs'), exist_ok=True)
-    with open(os.path.join(RAIZ, 'docs', 'index.html'), 'w', encoding='utf-8') as fh:
-        fh.write(html)
+    serie = construir_serie()
+    with open(os.path.join(RAIZ, 'portal.html'), encoding='utf-8') as fh:
+        portal = fh.read()
+    # Mismo contenido en dist/ (Netlify), docs/ (GitHub Pages) y la raíz del repo.
+    # index.html = portal con dos partes; juego.html = el juego; serie.html = la serie.
+    for carpeta in ('dist', 'docs', ''):
+        destino = os.path.join(RAIZ, carpeta)
+        os.makedirs(destino, exist_ok=True)
+        for nombre, contenido in (('index.html', portal), ('juego.html', html), ('serie.html', serie)):
+            with open(os.path.join(destino, nombre), 'w', encoding='utf-8') as fh:
+                fh.write(contenido)
     open(os.path.join(RAIZ, 'docs', '.nojekyll'), 'w').close()
-    # También en la raíz del repo, por si GitHub Pages publica desde la raíz (o alguien abre ese index.html)
-    with open(os.path.join(RAIZ, 'index.html'), 'w', encoding='utf-8') as fh:
-        fh.write(html)
-    print(f'Listo: dist/index.html ({len(html) // 1024} KB, {n} dibujos)')
+    print(f'Listo: juego.html ({len(html) // 1024} KB, {n} dibujos), serie.html ({len(serie) // 1024} KB) e index.html (portal)')
+
+
+ORDEN_SERIE = ['musica.js', 'arte.js', 'motor.js', 'cap1.js']
+
+
+def construir_serie():
+    carpeta = os.path.join(RAIZ, 'serie')
+    with open(os.path.join(carpeta, 'plantilla.html'), encoding='utf-8') as fh:
+        html = fh.read()
+    bloques = []
+    for nombre in ORDEN_SERIE:
+        with open(os.path.join(carpeta, nombre), encoding='utf-8') as fh:
+            bloques.append(f'<script>\n// ===== {nombre} =====\n{fh.read()}</script>\n')
+    return html.replace('<!--JS-->', ''.join(bloques), 1)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1030">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Criaturas Criollas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; background: radial-gradient(circle at 50% 30%, #3a2070, #140c26 70%); color: #fff; font-family: Nunito, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 30px 18px 50px; text-align: center; }
+h1 { font-family: Bangers, Impact, sans-serif; font-size: clamp(54px, 11vw, 110px); line-height: 0.92; letter-spacing: 3px;
+  background: linear-gradient(#fff27a, #ffb52a 50%, #ff6a1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2px #3a1a50; filter: drop-shadow(4px 5px 0 #3a1a50); }
+p.lema { color: #c8b8ff; font-size: 18px; margin: 10px 0 30px; }
+.opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+a.carta { display: block; text-decoration: none; color: #fff; border-radius: 22px; padding: 26px 22px; border: 3px solid; transition: transform 0.15s; }
+a.carta:hover { transform: translateY(-4px) scale(1.02); }
+.juego { background: linear-gradient(160deg, #2b2140, #4a3a6a); border-color: #8a7ac8; }
+.serie { background: linear-gradient(160deg, #ff8a2a, #c8321e); border-color: #ffd23a; }
+.icono { font-size: 64px; }
+.juego h2 { font-family: 'Press Start 2P', monospace; font-size: 24px; margin: 14px 0; }
+.serie h2 { font-family: Bangers, sans-serif; font-size: 48px; letter-spacing: 2px; margin: 6px 0; }
+.carta div.txt { font-size: 17px; opacity: 0.95; }
+.boton { display: inline-block; margin-top: 16px; padding: 10px 22px; border-radius: 30px; font-weight: 800; background: #fff; color: #2a1040; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CRIATURAS<br>CRIOLLAS</h1>
+  <p class="lema">La aventura de Felipe por toda la Argentina</p>
+  <div class="opciones">
+    <a class="carta juego" href="juego.html">
+      <div class="icono">🎮</div>
+      <h2>EL JUEGO</h2>
+      <div class="txt">Regiones, gimnasios, clanes, Regiohm, la Liga y el post-game de las Malvinas. Tu partida guardada sigue ahí.</div>
+      <span class="boton">Jugar ▶</span>
+    </a>
+    <a class="carta serie" href="serie.html">
+      <div class="icono">📺</div>
+      <h2>LA SERIE</h2>
+      <div class="txt">El anime de Criaturas Criollas: 5 temporadas, sus intros con música y el Episodio 1 completo.</div>
+      <span class="boton">Ver ▶</span>
+    </a>
+  </div>
+</main>
+</body>
+</html>

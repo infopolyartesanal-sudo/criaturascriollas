@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1030">
+<title>Criaturas Criollas · La Serie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:ital,wght@0,700;0,800;1,800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #140c26; color: #fff; font-family: Nunito, system-ui, sans-serif; }
+button { font-family: inherit; cursor: pointer; }
+#menu { max-width: 1100px; margin: 0 auto; padding: 22px 18px 60px; }
+.cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.volver { color: #c8b8ff; text-decoration: none; font-weight: 800; }
+h1 { font-family: Bangers, Impact, sans-serif; font-size: clamp(44px, 8vw, 84px); letter-spacing: 2px; line-height: 0.95; margin: 18px 0 4px;
+  background: linear-gradient(#fff27a, #ffb52a 50%, #ff6a1a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2px #3a1a50; filter: drop-shadow(3px 4px 0 #3a1a50); }
+.lema { color: #c8b8ff; font-weight: 800; margin-bottom: 22px; }
+h2 { font-family: Bangers, sans-serif; font-size: 34px; letter-spacing: 1px; margin: 26px 0 10px; color: #ffd23a; }
+#temporadas { display: flex; gap: 8px; flex-wrap: wrap; }
+.pest { background: #2a1c4a; color: #d8ccff; border: 2px solid #4a3a7a; border-radius: 12px; padding: 9px 14px; font-weight: 800; font-size: 16px; }
+.pest.activa { background: #ffb52a; color: #2a1040; border-color: #ffd23a; }
+#descTemp { margin: 12px 2px; color: #d8ccff; }
+#episodios { display: grid; gap: 8px; }
+.ep { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px; text-align: left; background: #22163e; color: #fff; border: 2px solid #3a2a66; border-radius: 14px; padding: 10px 14px; }
+.ep:hover { border-color: #ffb52a; }
+.ep .num { font-family: Bangers, sans-serif; font-size: 30px; color: #ffb52a; text-align: center; }
+.ep b { display: block; font-size: 18px; }
+.ep small { color: #b8a8e8; font-size: 14px; }
+.ep .dur { font-weight: 800; color: #ffd23a; white-space: nowrap; }
+.ep.bloqueado { opacity: 0.55; cursor: default; }
+.ep.bloqueado .dur { color: #8a7aba; }
+#listaIntros { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.intro { display: flex; flex-direction: column; gap: 3px; text-align: left; background: linear-gradient(135deg, #3a1a60, #1e1240); color: #fff; border: 2px solid #5a3a9a; border-radius: 14px; padding: 12px 14px; }
+.intro:hover { border-color: #ffd23a; }
+.intro b { color: #ffd23a; font-size: 15px; } .intro span { font-size: 18px; font-weight: 800; } .intro small { color: #c8b8ff; }
+.nota { margin-top: 26px; color: #9a8aca; font-size: 14px; }
+#reproductor { display: none; position: fixed; inset: 0; background: #000; flex-direction: column; }
+#arriba { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #120a22; }
+#tituloRep { font-weight: 800; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pantalla { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+#lienzo { display: block; background: #000; }
+#cartelPlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.25); cursor: pointer; }
+#cartelPlay div { width: 110px; height: 110px; border-radius: 50%; background: rgba(255,181,42,0.95); display: flex; align-items: center; justify-content: center; font-size: 50px; color: #2a1040; padding-left: 8px; box-shadow: 0 6px 24px #0008; }
+#controles { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #120a22; flex-wrap: wrap; }
+.bot { background: #2a1c4a; color: #fff; border: 2px solid #4a3a7a; border-radius: 10px; padding: 7px 12px; font-weight: 800; font-size: 15px; }
+#bPlay { background: #ffb52a; color: #2a1040; border-color: #ffd23a; min-width: 54px; }
+#barra { flex: 1; min-width: 160px; height: 14px; background: #2a1c4a; border-radius: 8px; position: relative; cursor: pointer; }
+#relleno { height: 100%; width: 0; background: linear-gradient(90deg, #ff6a1a, #ffd23a); border-radius: 8px; }
+.marca { position: absolute; top: -3px; width: 4px; height: 20px; background: #fff; border-radius: 2px; opacity: 0.8; }
+#tiempo { font-weight: 800; min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="menu">
+  <div class="cabecera"><a class="volver" href="index.html">← Volver al inicio</a><a class="volver" href="juego.html">🎮 Ir al juego</a></div>
+  <h1>CRIATURAS CRIOLLAS<br>LA SERIE</h1>
+  <div class="lema">Basada en el juego de Felipe · 5 temporadas · 2 gimnasios por temporada · la 5ª es la Liga</div>
+  <h2>Temporadas</h2>
+  <div id="temporadas"></div>
+  <div id="descTemp"></div>
+  <div id="episodios"></div>
+  <h2>Las intros de cada temporada</h2>
+  <div id="listaIntros"></div>
+  <p class="nota">Las voces son las del navegador (se pueden apagar con el botón «Voces»). En las intros la letra aparece en pantalla para cantarla arriba de la música. Con la barra espaciadora se pausa y con las flechas se adelanta o se vuelve 10 segundos.</p>
+</div>
+<div id="reproductor">
+  <div id="arriba"><button class="bot" id="bMenu">← Episodios</button><div id="tituloRep"></div><button class="bot" id="bVoz">🗣️ Voces: SÍ</button></div>
+  <div id="pantalla"><canvas id="lienzo" width="1280" height="720"></canvas><div id="cartelPlay"><div>▶</div></div></div>
+  <div id="controles">
+    <button class="bot" id="bAtras">⟲ 10</button><button class="bot" id="bPlay">▶</button><button class="bot" id="bAdelante">10 ⟳</button>
+    <div id="barra"><div id="relleno"></div></div>
+    <div id="tiempo">0:00 / 0:00</div>
+    <button class="bot" id="bPantalla">⛶</button>
+  </div>
+</div>
+<!--JS-->
+<script>iniciarUI();</script>
+</body>
+</html>
