@@ -16,6 +16,8 @@ Antes: https://criaturascriollas.netlify.app
 - Desvíos opcionales (al final de `js/mapas.js`, función `desvio`): Quebrada del Condorito (Sierras), Ruinas de Quilmes (Valles Calchaquíes), Saltos del Moconá (Selva Misionera), Lago Nahuel Huapi (Bosque Andino, con NAHUELITO), Glaciar Perito Moreno (Costa de Santa Cruz) y Campo de Piedra Pómez (Dunas de Tatón). Las grillas salen de `tools/areas.py`.
 - Los clanes no dicen qué buscan: dejan adivinanzas que quedan en el CUADERNO DE PISTAS (`cuadernoPistas`).
 - Templos de los guardianes (`TEMPLOS` al final de `js/mapas.js`, grillas de `tools/templos.py`): cada clan aparece 3 veces (sospecha → templo → pelea usando al Regi). Una barrera violeta tapa el camino principal hasta ir al templo. Mientras el Regi está encerrado hay anomalías en su región (`filtroAnomalia`, `anomaliaEspecie`, `anomaliaPaso`). Al ganarle a Regiohm vuelven los Regis a sus templos y se pueden atrapar (nv 70).
+- `js/dobles.js`: COMBATES DOBLES (el Gimnasio 5 de SOMBRA y sus entrenadores), la pelea contra REGIOHM por turnos con las SEIS criaturas del equipo en el campo, y el combate en equipo (dos amigos contra un clan).
+- `js/multi.js`: salas de hasta 8 jugadores (Supabase Realtime), movimiento suave de los demás jugadores, duelos y combate en equipo contra los clanes.
 - Cada pueblo tiene un CEMIC (`crearCentro`), donde curan a las criaturas.
 - Gimnasios 1 a 4: el líder lleva 5 criaturas. Gimnasios 5 a 8: 6 criaturas.
 

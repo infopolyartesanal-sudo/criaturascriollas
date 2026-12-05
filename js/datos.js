@@ -3792,3 +3792,82 @@ for (const id of ['brasiolo', 'orcub', 'cintarrote', 'zorzaliente', 'glaciorka']
   ESPECIES[id].habs = typeof h === 'string' ? [h] : h.n;
   ESPECIES[id].habOculta = typeof h === 'string' ? null : h.o || null;
 }
+
+// =====================================================================================
+// ===== FAMILIA DE COBIJOSO (diapositivas 30-33 de la presentación de Felipe, 04/12/2026) =====
+// Trapoillo (trapo fantasma, base) → Tapizor (alfombra voladora) → Cobijoso o Almohadonf.
+// La presentación dice "elegí tu camino": como el juego no tiene ataque especial, si el ATAQUE de
+// Tapizor es más alto que su DEFENSA se vuelve COBIJOSO (atacante rápido); si no, ALMOHADONF (tanque).
+// =====================================================================================
+Object.assign(ESPECIES, {
+  trapoillo: {
+    nombre: 'Trapoillo', tipos: ['NORMAL', 'FANTASMA'], base: { ps: 45, atk: 50, def: 45, vel: 55 }, captura: 190, exp: 58,
+    desc: 'un trapo viejo y emparchado que cobró vida con energía fantasmal; no tiene cuerpo ni cabeza',
+    evo: { nivel: 22, a: 'tapizor' },
+    movs: [[1, 'embestida'], [1, 'susto'], [5, 'silbido'], [10, 'pique'], [16, 'alarido']],
+    sprite: [
+      ['e', 16, 31, 9, 1.2, '#4a3a60', 's'],
+      ['e', 8, 22, 5, 3, '#b8a8e8', 's'], ['e', 25, 23, 5, 3, '#b8a8e8', 's'], // niebla
+      ['p', [[11, 4], [21, 4], [24, 9], [30, 14], [28, 17], [24, 15], [26, 29], [22, 26], [19, 30], [16, 27], [12, 30], [9, 26], [6, 29], [8, 15], [4, 17], [2, 14], [8, 9]], '#e8dcc0'],
+      ['p', [[11, 4], [21, 4], [19, 7], [13, 7]], '#8a7a60'], // agujero de arriba (sin cabeza)
+      ['r', 18, 20, 5, 5, '#6878a8'], ['r', 19, 21, 3, 1, '#c84040', 's'], ['r', 19, 23, 3, 1, '#c84040', 's'], // parches
+      ['r', 9, 21, 4, 4, '#8a98b8'], ['r', 22, 10, 3, 3, '#a87850'],
+      ['e', 12, 14, 3, 3, '#ffffff', 's'], ['e', 12, 14, 1.3, 1.3, '#202020', 's'],
+      ['p', [[17, 14], [22, 13], [22, 15]], '#202020', 's'], // ojo guiñado
+      ['r', 6, 18, 1, 4, '#c0c0c8', 's'], ['d', 6, 17, '#c0c0c8'], // alfiler de gancho
+      ['d', 14, 26, '#8a7a60'], ['d', 18, 28, '#8a7a60'], ['d', 10, 12, '#a89878'],
+    ],
+  },
+  tapizor: {
+    nombre: 'Tapizor', tipos: ['NORMAL', 'FANTASMA'], base: { ps: 60, atk: 75, def: 70, vel: 85 }, captura: 90, exp: 125,
+    desc: 'una alfombra vieja que flota en las casas abandonadas, con ojos que brillan en la oscuridad',
+    evo: { nivel: 38, a: 'cobijoso', alt: 'almohadonf' },
+    movs: [[1, 'embestida'], [1, 'susto'], [5, 'silbido'], [10, 'pique'], [16, 'alarido'], [24, 'envoltura'], [32, 'luz_mala']],
+    sprite: [
+      ['e', 16, 31, 12, 1.2, '#3a2a50', 's'],
+      ['e', 6, 24, 6, 2.5, '#a888e0', 's'], ['e', 26, 8, 4, 2, '#a888e0', 's'], // estela fantasma
+      ['p', [[1, 18], [7, 12], [14, 14], [21, 9], [28, 11], [31, 17], [26, 22], [19, 20], [12, 24], [5, 23]], '#c8a878'],
+      ['p', [[4, 18], [8, 15], [14, 17], [21, 12], [27, 14], [28, 17], [24, 19], [19, 17], [12, 21], [6, 20]], '#a87048'],
+      ['p', [[9, 17], [13, 18], [11, 20]], '#5a6aa0', 's'], ['p', [[16, 15], [20, 14], [19, 17]], '#5a6aa0', 's'], // dibujos de la alfombra
+      ['r', 10, 19, 3, 3, '#506850'], // parche
+      ['e', 23, 15, 2.2, 1.8, '#d8b8ff', 's'], ['e', 28, 14, 2.2, 1.8, '#d8b8ff', 's'],
+      ['e', 23, 15, 1, 0.9, '#7040e0', 's'], ['e', 28, 14, 1, 0.9, '#7040e0', 's'],
+      // flecos
+      ['r', 2, 23, 1, 3, '#e8d8b0', 's'], ['r', 5, 24, 1, 3, '#e8d8b0', 's'], ['r', 8, 24, 1, 3, '#e8d8b0', 's'], ['r', 11, 25, 1, 3, '#e8d8b0', 's'],
+      ['r', 29, 20, 1, 3, '#e8d8b0', 's'], ['r', 26, 22, 1, 3, '#e8d8b0', 's'], ['r', 23, 21, 1, 3, '#e8d8b0', 's'],
+    ],
+  },
+  almohadonf: {
+    nombre: 'Almohadonf', tipos: ['NORMAL', 'FANTASMA'], base: { ps: 115, atk: 60, def: 125, vel: 50 }, captura: 45, exp: 190,
+    desc: 'un espíritu que vive en los almohadones olvidados: ofrece un descanso eterno y una defensa irrompible',
+    movs: [[1, 'embestida'], [1, 'susto'], [6, 'bolita'], [12, 'pique'], [18, 'alarido'], [26, 'envoltura'], [34, 'relajo'], [42, 'luz_mala'], [48, 'payada']],
+    sprite: [
+      ['e', 16, 30, 12, 1.4, '#4a3a60', 's'],
+      ['e', 4, 12, 4, 3, '#c8b8f0', 's'], ['e', 28, 22, 4, 3, '#c8b8f0', 's'], ['e', 26, 6, 3, 2, '#c8b8f0', 's'], // niebla
+      ['p', [[4, 7], [16, 9], [28, 6], [26, 18], [28, 29], [16, 26], [4, 29], [6, 18]], '#7a2838'],
+      ['p', [[7, 10], [16, 12], [25, 9], [23, 18], [25, 26], [16, 23], [7, 26], [9, 18]], '#f0e4c8'],
+      ['p', [[12, 12], [20, 12], [21, 16], [16, 15], [11, 16]], '#d8a040', 's'], // bordado dorado
+      ['p', [[3, 5], [6, 7], [4, 8]], '#d8a040', 's'], ['p', [[29, 4], [27, 7], [26, 5]], '#d8a040', 's'], // borlas
+      ['p', [[3, 31], [5, 28], [6, 30]], '#d8a040', 's'], ['p', [[29, 31], [27, 28], [26, 30]], '#d8a040', 's'],
+      ['e', 12, 18, 2.6, 2.8, '#b890f8', 's'], ['e', 20, 18, 2.6, 2.8, '#b890f8', 's'],
+      ['e', 12, 18, 1.2, 1.4, '#5020a0', 's'], ['e', 20, 18, 1.2, 1.4, '#5020a0', 's'],
+      ['d', 11, 17, '#ffffff'], ['d', 19, 17, '#ffffff'],
+      ['p', [[13, 22], [16, 23], [19, 22], [19, 23], [16, 24], [13, 23]], '#3a2040', 's'], // sonrisa
+    ],
+  },
+});
+Object.assign(HABILIDADES, {
+  mudar: { nombre: 'Mudar', ef: 'mudar', desc: 'Cambia de tela: a veces se saca el VENENO de encima al final del turno.' },
+  allanamiento: { nombre: 'Allanamiento', ef: 'allanamiento', desc: 'Se cuela por cualquier rendija: sus golpes no miran la DEFENSA subida del rival.' },
+  mantaProtectora: { nombre: 'Manta Protectora', ef: 'mantaProtectora', desc: 'Una manta de espíritu lo cubre: recibe un 20% menos de daño.' },
+});
+Object.assign(HAB_ESPECIE, {
+  trapoillo: { n: ['mudar'], o: 'allanamiento' },
+  tapizor: { n: ['mudar'], o: 'allanamiento' },
+  almohadonf: { n: ['mantaProtectora'], o: 'allanamiento' },
+});
+for (const id of ['trapoillo', 'tapizor', 'almohadonf']) {
+  const h = HAB_ESPECIE[id];
+  ESPECIES[id].habs = h.n;
+  ESPECIES[id].habOculta = h.o || null;
+}

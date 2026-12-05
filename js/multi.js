@@ -1,6 +1,6 @@
 'use strict';
 // ================= MULTIJUGADOR =================
-// Dos jugadores se juntan en una SALA: el dueño elige un SIGNO de 5 tipos y una CLAVE de 10 números.
+// Hasta 8 jugadores se juntan en una SALA: el dueño elige un SIGNO de 5 tipos y una CLAVE de 10 números.
 // El otro pone el mismo signo y la misma clave, el dueño confirma y juegan juntos: se ven en el mapa
 // y, si están cerca, pueden PELEAR desde el menú.
 // La comunicación usa Supabase Realtime (canales "broadcast"): no se guarda nada en una base de datos.
@@ -10,18 +10,24 @@ const MP_CLAVE_PUBLICA = 'sb_publishable_UBUYjcmb_rwEslro5IgR_g_xHJsNefD';
 const MP_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 const TIPOS_LISTA = Object.keys(COLOR_TIPO);
 
+const MAX_SALA = 8; // pedido de Felipe: salas de al menos 6 jugadores
+const COLORES_MP = ['#e04040', '#3070e0', '#30a040', '#e0a020', '#a040c0', '#20b0b0', '#e060a0', '#806040'];
+
 const MP = {
   id: Math.random().toString(36).slice(2, 10),
   cliente: null, canal: null, rol: null, // 'dueno' | 'invitado'
-  signo: null, clave: null,
-  otro: null,        // { id, nombre, mapa, x, y, dir, ult }
+  signo: null, clave: null, duenoId: null,
+  jugadores: {},     // los demás jugadores de la sala: id → { id, nombre, mapa, x, y, dir, ult, color, vx, vy }
   cola: [],          // mensajes recibidos (para las peleas)
   eventos: [],       // cosas para atender en el mundo (pedidos, retos, desconexiones)
-  ultPos: '', ultEnvio: 0, reloj: null,
+  ultPos: '', ultEnvio: 0, ultLista: 0, reloj: null, duelo: null,
 };
+// Compatibilidad: "el amigo" es el jugador más cercano (para las peleas)
+Object.defineProperty(MP, 'otro', { get() { return amigoMasCerca() || Object.values(MP.jugadores)[0] || null; } });
 function mpActivo() { return !!MP.canal; }
-function mpConAmigo() { return !!(MP.canal && MP.otro && MP.otro.nombre); }
+function mpConAmigo() { return !!(MP.canal && Object.keys(MP.jugadores).length); }
 function miNombre() { return S.flags.nombreJugador || 'FELIPE'; }
+function cuantosEnSala() { return 1 + Object.keys(MP.jugadores).length; }
 
 // ---------- Conexión ----------
 function cargarSDK() {
@@ -34,9 +40,9 @@ function cargarSDK() {
 }
 async function mpConectar(signo, clave, rol) {
   await cargarSDK();
-  if (!MP.cliente) MP.cliente = window.supabase.createClient(MP_URL, MP_CLAVE_PUBLICA);
+  if (!MP.cliente) MP.cliente = window.supabase.createClient(MP_URL, MP_CLAVE_PUBLICA, { realtime: { params: { eventsPerSecond: 25 } } });
   const nombreCanal = 'cc-' + signo.map(t => TIPOS_LISTA.indexOf(t)).join('.') + '-' + clave;
-  const canal = MP.cliente.channel(nombreCanal, { config: { broadcast: { self: false } } });
+  const canal = MP.cliente.channel(nombreCanal, { config: { broadcast: { self: false, ack: false } } });
   canal.on('broadcast', { event: 'msg' }, ({ payload }) => mpRecibir(payload));
   const estado = await new Promise(res => {
     let listo = false;
@@ -44,95 +50,173 @@ async function mpConectar(signo, clave, rol) {
     setTimeout(() => { if (!listo) { listo = true; res('TIMED_OUT'); } }, 12000);
   });
   if (estado !== 'SUBSCRIBED') { try { MP.cliente.removeChannel(canal); } catch (e) {} throw new Error('no se pudo conectar'); }
-  Object.assign(MP, { canal, rol, signo, clave, otro: null, cola: [], eventos: [] });
-  if (!MP.reloj) MP.reloj = setInterval(mpLatido, 400);
+  Object.assign(MP, { canal, rol, signo, clave, jugadores: {}, cola: [], eventos: [], duenoId: rol === 'dueno' ? MP.id : null });
+  if (!MP.reloj) MP.reloj = setInterval(mpLatido, 100);
 }
 function mpEnviar(datos) {
   if (!MP.canal) return;
-  MP.canal.send({ type: 'broadcast', event: 'msg', payload: { ...datos, de: MP.id, nombre: miNombre() } });
+  try { MP.canal.send({ type: 'broadcast', event: 'msg', payload: { ...datos, de: MP.id, nombre: miNombre() } }); } catch (e) { /* se reintenta solo */ }
 }
 function mpSalir(avisar = true) {
-  if (avisar && MP.otro) mpEnviar({ tipo: 'chau' });
+  if (avisar && MP.canal) mpEnviar({ tipo: 'chau' });
   if (MP.canal) { try { MP.cliente.removeChannel(MP.canal); } catch (e) {} }
-  Object.assign(MP, { canal: null, rol: null, otro: null, cola: [], eventos: [], signo: null, clave: null });
+  Object.assign(MP, { canal: null, rol: null, jugadores: {}, cola: [], eventos: [], signo: null, clave: null, duenoId: null });
+}
+function sumarJugador(id, nombre, color) {
+  const j = MP.jugadores[id] || (MP.jugadores[id] = { id, nombre, ult: Date.now() });
+  j.nombre = nombre || j.nombre; j.ult = Date.now();
+  if (color !== undefined) j.color = color;
+  if (j.color === undefined) j.color = Object.keys(MP.jugadores).length % COLORES_MP.length;
+  return j;
+}
+function mandarLista() {
+  if (MP.rol !== 'dueno') return;
+  const miembros = [{ id: MP.id, nombre: miNombre(), color: 0 }, ...Object.values(MP.jugadores).map(j => ({ id: j.id, nombre: j.nombre, color: j.color }))];
+  mpEnviar({ tipo: 'lista', miembros });
+  MP.ultLista = Date.now();
 }
 // Mensajes que llegan
 function mpRecibir(m) {
   if (!m || m.de === MP.id) return;
   if (m.para && m.para !== MP.id) return;
-  const esMiAmigo = MP.otro && MP.otro.id === m.de;
-  if (esMiAmigo) MP.otro.ult = Date.now();
+  const j = MP.jugadores[m.de];
+  if (j) j.ult = Date.now();
   switch (m.tipo) {
     case 'pedido':
       if (MP.rol !== 'dueno') return;
-      if (MP.otro && !esMiAmigo) { mpEnviar({ tipo: 'respuesta', para: m.de, ok: false, lleno: true }); return; }
-      if (!MP.eventos.some(e => e.tipo === 'pedido' && e.de === m.de) && !esMiAmigo) MP.eventos.push(m);
+      if (j) { mpEnviar({ tipo: 'respuesta', para: m.de, ok: true }); mandarLista(); return; }
+      if (cuantosEnSala() >= MAX_SALA) { mpEnviar({ tipo: 'respuesta', para: m.de, ok: false, lleno: true }); return; }
+      if (!MP.eventos.some(e => e.tipo === 'pedido' && e.de === m.de)) MP.eventos.push(m);
+      return;
+    case 'lista': // el dueño avisa quiénes están en la sala
+      if (MP.rol !== 'invitado' || m.de !== MP.duenoId) return;
+      const ids = new Set(m.miembros.map(x => x.id));
+      for (const id of Object.keys(MP.jugadores)) if (!ids.has(id)) { const n = MP.jugadores[id].nombre; delete MP.jugadores[id]; MP.eventos.push({ tipo: 'seFue', nombre: n }); }
+      for (const x of m.miembros) if (x.id !== MP.id) {
+        const nuevo = !MP.jugadores[x.id];
+        sumarJugador(x.id, x.nombre, x.color);
+        if (nuevo && x.id !== MP.duenoId) MP.eventos.push({ tipo: 'llego', nombre: x.nombre });
+      }
       return;
     case 'pos':
-      if (esMiAmigo) Object.assign(MP.otro, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, nombre: m.nombre });
+      if (!j && MP.rol === 'dueno') return; // todavía no lo dejaron entrar
+      { const q = j || sumarJugador(m.de, m.nombre);
+        if (q.mapa !== m.mapa) { q.vx = undefined; q.vy = undefined; }
+        Object.assign(q, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, vel: m.v || 2, bici: !!m.b, nombre: m.nombre }); }
       return;
-    case 'reto':
-      if (esMiAmigo) MP.eventos.push(m);
+    case 'reto': case 'coopInvita':
+      if (j) MP.eventos.push(m);
       return;
     case 'chau':
-      if (esMiAmigo) { MP.otro = null; MP.eventos.push({ tipo: 'seFue', nombre: m.nombre }); MP.cola.push(m); }
+      if (j) { delete MP.jugadores[m.de]; MP.eventos.push({ tipo: 'seFue', nombre: m.nombre }); MP.cola.push(m); if (MP.rol === 'dueno') mandarLista(); }
+      if (m.de === MP.duenoId) { MP.eventos.push({ tipo: 'cerro', nombre: m.nombre }); mpSalir(false); }
       return;
     default:
       MP.cola.push(m); // respuestas, aceptaciones y todo lo de las peleas
   }
 }
-// Cada 0,4 s: mandar la posición y fijarse si el amigo sigue conectado
+// Cada 0,1 s: si Felipe empezó a caminar, avisar ENSEGUIDA adónde va (así los demás lo ven moverse
+// al mismo tiempo, sin saltos). Cada 3 s se manda igual, para saber que seguimos conectados.
 function mpLatido() {
-  if (!MP.canal || !MP.otro) return;
-  const pos = `${S.mapa},${S.x},${S.y},${S.dir}`;
+  if (!MP.canal) return;
   const ahora = Date.now();
+  if (MP.rol === 'dueno' && ahora - MP.ultLista > 5000 && cuantosEnSala() > 1) mandarLista();
+  if (!cuantosEnSala() || cuantosEnSala() < 2) return;
+  const tx = S.moviendo ? S.x + DX[S.dir] : S.x, ty = S.moviendo ? S.y + DY[S.dir] : S.y;
+  const pos = `${S.mapa},${tx},${ty},${S.dir}`;
   if (pos !== MP.ultPos || ahora - MP.ultEnvio > 3000) {
-    mpEnviar({ tipo: 'pos', mapa: S.mapa, x: S.x, y: S.y, dir: S.dir });
+    mpEnviar({ tipo: 'pos', mapa: S.mapa, x: tx, y: ty, dir: S.dir, v: S.bici ? 8 : held.b ? 4 : 2, b: S.bici ? 1 : 0 });
     MP.ultPos = pos; MP.ultEnvio = ahora;
   }
-  if (MP.otro.ult && ahora - MP.otro.ult > 20000) {
-    const n = MP.otro.nombre; MP.otro = null;
-    MP.eventos.push({ tipo: 'seFue', nombre: n, corte: true });
+  for (const j of Object.values(MP.jugadores)) {
+    if (ahora - j.ult > 20000) {
+      delete MP.jugadores[j.id];
+      MP.eventos.push({ tipo: 'seFue', nombre: j.nombre, corte: true });
+      if (MP.rol === 'dueno') mandarLista();
+    }
   }
 }
 // Espera un mensaje que cumpla la condición (máx. `seg` segundos)
-async function mpEsperar(cond, seg) {
+async function mpEsperar(cond, seg, deQuien) {
   const fin = Date.now() + seg * 1000;
   while (Date.now() < fin) {
     const i = MP.cola.findIndex(cond);
     if (i >= 0) return MP.cola.splice(i, 1)[0];
-    if (MP.cola.some(m => m.tipo === 'chau')) return null;
-    await new Promise(r => setTimeout(r, 50)); // reloj real: sigue andando aunque la pestaña esté de fondo
+    if (MP.cola.some(m => m.tipo === 'chau' && (!deQuien || m.de === deQuien))) return null;
+    if (deQuien && !MP.jugadores[deQuien]) return null;
+    await new Promise(r => setTimeout(r, 30)); // reloj real: sigue andando aunque la pestaña esté de fondo
   }
   return null;
 }
+
+// ---------- Los otros jugadores en el mapa: se mueven suave, baldosa por baldosa ----------
+function moverJugadoresMP() {
+  for (const j of Object.values(MP.jugadores)) {
+    if (j.mapa !== S.mapa || j.x === undefined) continue;
+    const tx = j.x * T, ty = j.y * T;
+    if (j.vx === undefined || Math.abs(tx - j.vx) + Math.abs(ty - j.vy) > T * 4) { j.vx = tx; j.vy = ty; continue; } // muy lejos: aparece
+    const v = Math.max(j.vel || 2, (Math.abs(tx - j.vx) + Math.abs(ty - j.vy)) / 6);
+    j.vx += Math.sign(tx - j.vx) * Math.min(v, Math.abs(tx - j.vx));
+    j.vy += Math.sign(ty - j.vy) * Math.min(v, Math.abs(ty - j.vy));
+    j.anda = j.vx !== tx || j.vy !== ty;
+    if (j.anda) j.paso = (j.paso || 0) + 1;
+  }
+}
+function entesMP() {
+  if (!mpConAmigo()) return [];
+  moverJugadoresMP();
+  return Object.values(MP.jugadores).filter(j => j.mapa === S.mapa && j.vx !== undefined).map(j => ({
+    y: j.vy, x: j.vx, pal: palJugador(j), dir: j.dir || 0, f: j.anda && !j.bici ? 1 + ((j.paso >> 3) % 2) : 0, tx: j.x, ty: j.y, mp: j,
+  }));
+}
+const _palMP = {};
+function palJugador(j) {
+  const c = COLORES_MP[j.color % COLORES_MP.length];
+  return _palMP[c] || (_palMP[c] = { ...PAL.felipe, id: 'amigo' + c.slice(1), gorra: c, remera: c, raya: '#ffffff' });
+}
+function hayJugadorEn(x, y) { return Object.values(MP.jugadores).some(j => j.mapa === S.mapa && j.x === x && j.y === y); }
 
 // ---------- Lo que pasa en el mundo (se atiende cuando Felipe está quieto) ----------
 async function atenderMP() {
   const ev = MP.eventos.shift();
   if (!ev) return;
   if (ev.tipo === 'pedido') {
-    const si = await siNo(`${ev.nombre} quiere entrar a tu partida. ¿Lo dejás entrar?`);
+    if (cuantosEnSala() >= MAX_SALA) { mpEnviar({ tipo: 'respuesta', para: ev.de, ok: false, lleno: true }); return; }
+    const si = await siNo(`${ev.nombre} quiere entrar a tu sala (son ${cuantosEnSala()}). ¿Lo dejás entrar?`);
     mpEnviar({ tipo: 'respuesta', para: ev.de, ok: si });
     if (si) {
-      MP.otro = { id: ev.de, nombre: ev.nombre, ult: Date.now() };
+      sumarJugador(ev.de, ev.nombre, (Math.max(0, ...Object.values(MP.jugadores).map(j => j.color || 0)) + 1) % COLORES_MP.length);
       MP.ultPos = '';
-      await decir(`¡${ev.nombre} entró a tu partida! Si están cerca, pueden PELEAR desde el MENÚ.`);
+      mandarLista();
+      await decir(`¡${ev.nombre} entró a tu sala! Ya son ${cuantosEnSala()} jugadores.`);
     }
+  } else if (ev.tipo === 'llego') {
+    MP.ultPos = '';
+    await decir(`¡${ev.nombre} entró a la sala!`);
   } else if (ev.tipo === 'reto') {
-    if (!S.equipo.some(m => m.ps > 0)) { mpEnviar({ tipo: 'retoResp', ok: false }); await decir(`${ev.nombre} te desafió, pero tus criaturas no tienen energía.`); return; }
+    if (!S.equipo.some(m => m.ps > 0)) { mpEnviar({ tipo: 'retoResp', para: ev.de, ok: false }); await decir(`${ev.nombre} te desafió, pero tus criaturas no tienen energía.`); return; }
     const si = await siNo(`¡${ev.nombre} te desafía a un duelo! ¿Aceptás?`);
-    mpEnviar({ tipo: 'retoResp', ok: si, equipo: copiaEquipo() });
-    if (si) await batallaPvP(ev.equipo, ev.nombre, ev.semilla);
+    mpEnviar({ tipo: 'retoResp', para: ev.de, ok: si, equipo: copiaEquipo() });
+    if (si) await batallaPvP(ev.equipo, ev.nombre, ev.semilla, ev.de);
+  } else if (ev.tipo === 'coopInvita') {
+    await aceptarCoop(ev);
   } else if (ev.tipo === 'seFue') {
-    await decir(ev.corte ? `Se cortó la conexión con ${ev.nombre}.` : `${ev.nombre} se fue de la partida.`);
+    await decir(ev.corte ? `Se cortó la conexión con ${ev.nombre}.` : `${ev.nombre} se fue de la sala.`);
+  } else if (ev.tipo === 'cerro') {
+    await decir(`${ev.nombre} cerró la sala. ¡Hasta la próxima!`);
   }
 }
-function copiaEquipo() { return S.equipo.map(m => { const c = JSON.parse(JSON.stringify(m)); delete c.et; return c; }); }
-function amigoCerca() {
-  const o = MP.otro;
-  return !!(o && o.mapa === S.mapa && Math.abs(o.x - S.x) + Math.abs(o.y - S.y) <= 3);
+function copiaEquipo() { return S.equipo.map(m => { const c = JSON.parse(JSON.stringify(m)); delete c.et; for (const k of Object.keys(c)) if (k[0] === '_') delete c[k]; return c; }); }
+function amigoMasCerca(dist = 3) {
+  let mejor = null, d0 = 1e9;
+  for (const j of Object.values(MP.jugadores)) {
+    if (j.mapa !== S.mapa || j.x === undefined) continue;
+    const d = Math.abs(j.x - S.x) + Math.abs(j.y - S.y);
+    if (d <= dist && d < d0) { d0 = d; mejor = j; }
+  }
+  return mejor;
 }
+function amigoCerca() { return !!amigoMasCerca(); }
 
 // ---------- Menú MULTIJUGADOR ----------
 async function menuMultijugador() {
@@ -142,7 +226,8 @@ async function menuMultijugador() {
     else if (r === 1) await unirseSala();
     return;
   }
-  const estado = MP.otro ? `Estás jugando con ${MP.otro.nombre}.` : 'Tu sala está abierta. Esperando a tu amigo...';
+  const otros = Object.values(MP.jugadores).map(j => j.nombre);
+  const estado = otros.length ? `En la sala (${cuantosEnSala()}/${MAX_SALA}): ${otros.join(', ')}.` : 'Tu sala está abierta. Esperando amigos...';
   await decir(`${estado} SIGNO: ${MP.signo.map(nombreTipo).join(' ')} · CLAVE: ${MP.clave}`, { mantener: true });
   const r = await elegir(['SEGUIR', 'SALIR DE LA SALA'], { x: 116, y: 60, w: 120 });
   ui.dialogo = null;
@@ -167,8 +252,8 @@ async function crearSala() {
   try { await mpConectar(signo, clave, 'dueno'); }
   catch (e) { ui.dialogo = null; await decir('No se pudo abrir la sala. ¿Hay internet?'); return; }
   ui.dialogo = null;
-  await decir(`¡Sala abierta! Pasale a tu amigo el SIGNO: ${signo.map(nombreTipo).join(' ')} y la CLAVE: ${clave}.`);
-  await decir('Podés seguir jugando: cuando tu amigo quiera entrar, te vamos a preguntar si lo dejás.');
+  await decir(`¡Sala abierta! Pasales a tus amigos el SIGNO: ${signo.map(nombreTipo).join(' ')} y la CLAVE: ${clave}.`);
+  await decir(`Pueden entrar hasta ${MAX_SALA} jugadores. Cuando alguien quiera entrar, te vamos a preguntar si lo dejás.`);
 }
 async function unirseSala() {
   if (!(await pedirNombre())) return;
@@ -189,21 +274,24 @@ async function unirseSala() {
   }
   ui.dialogo = null;
   if (!resp) { mpSalir(false); await decir('Nadie respondió. Revisá el SIGNO y la CLAVE, y que tu amigo tenga la sala abierta.'); return; }
-  if (!resp.ok) { mpSalir(false); await decir(resp.lleno ? 'Esa sala ya tiene dos jugadores.' : `${resp.nombre} no te dejó entrar.`); return; }
-  MP.otro = { id: resp.de, nombre: resp.nombre, ult: Date.now() };
+  if (!resp.ok) { mpSalir(false); await decir(resp.lleno ? `Esa sala ya está llena (${MAX_SALA} jugadores).` : `${resp.nombre} no te dejó entrar.`); return; }
+  MP.duenoId = resp.de;
+  sumarJugador(resp.de, resp.nombre, 0);
   MP.ultPos = '';
-  await decir(`¡Entraste a la partida de ${resp.nombre}! Si están cerca, pueden PELEAR desde el MENÚ.`);
+  await decir(`¡Entraste a la sala de ${resp.nombre}! Si están cerca, pueden PELEAR desde el MENÚ, o pelear JUNTOS contra los clanes.`);
 }
 async function retarAmigo() {
+  const j = amigoMasCerca();
+  if (!j) { await decir('No hay nadie cerca para pelear.'); return; }
   if (!S.equipo.some(m => m.ps > 0)) { await decir('Tus criaturas no tienen energía para pelear.'); return; }
   const semilla = Math.floor(Math.random() * 2 ** 31);
-  mpEnviar({ tipo: 'reto', equipo: copiaEquipo(), semilla });
-  await decir(`Desafiaste a ${MP.otro.nombre}. Esperando su respuesta...`, { mantener: true });
-  const r = await mpEsperar(m => m.tipo === 'retoResp', 40);
+  mpEnviar({ tipo: 'reto', para: j.id, equipo: copiaEquipo(), semilla });
+  await decir(`Desafiaste a ${j.nombre}. Esperando su respuesta...`, { mantener: true });
+  const r = await mpEsperar(m => m.tipo === 'retoResp' && m.de === j.id, 40, j.id);
   ui.dialogo = null;
-  if (!r) { await decir(`${MP.otro ? MP.otro.nombre : 'Tu amigo'} no respondió.`); return; }
+  if (!r) { await decir(`${j.nombre} no respondió.`); return; }
   if (!r.ok) { await decir(`${r.nombre} no quiso pelear ahora.`); return; }
-  await batallaPvP(r.equipo, r.nombre, semilla);
+  await batallaPvP(r.equipo, r.nombre, semilla, j.id);
 }
 
 // ---------- Elegir SIGNO (5 tipos) y CLAVE (10 números) ----------
@@ -290,7 +378,17 @@ function dibujarSelector() {
 // Cartelito arriba a la derecha cuando hay una sala
 function dibujarEstadoMP() {
   if (!mpActivo() || S.escena !== 'mundo') return;
-  const t = MP.otro ? `CON ${MP.otro.nombre}` : 'SALA ABIERTA';
+  const n = cuantosEnSala();
+  const t = n > 1 ? `SALA: ${n} JUGADORES` : 'SALA ABIERTA';
+  // nombres arriba de los otros jugadores
+  if (ui._cam) for (const j of Object.values(MP.jugadores)) {
+    if (j.mapa !== S.mapa || j.vx === undefined) continue;
+    const x = Math.round(j.vx - ui._cam.x + 8), y = Math.round(j.vy - ui._cam.y - 12);
+    if (x < -20 || x > W + 20 || y < -8 || y > H) continue;
+    const w = j.nombre.length * 5 + 6;
+    sc.fillStyle = 'rgba(20,20,40,0.65)'; sc.fillRect(x - w / 2, y, w, 8);
+    txt(j.nombre, x, y + 1, { t: 5, al: 'center', c: COLORES_MP[j.color % COLORES_MP.length] === '#806040' ? '#f8d8a0' : '#ffffff', sombra: null });
+  }
   const w = t.length * 5 + 10;
   sc.fillStyle = 'rgba(30,20,60,0.7)'; sc.fillRect(W - w - 2, 2, w, 10);
   txt(t, W - 7, 4, { t: 5, al: 'right', c: '#f8d030', sombra: null });
@@ -303,12 +401,13 @@ function dibujarEstadoMP() {
 function semillaAzar(a) {
   return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-async function batallaPvP(equipoRival, nombreRival, semilla) {
+async function batallaPvP(equipoRival, nombreRival, semilla, rivalId) {
+  MP.duelo = rivalId;
   const original = S.equipo;
   S.equipo = copiaEquipo().map(m => { curarCriatura(m); return m; });
   const rivales = equipoRival.map(m => { curarCriatura(m); delete m.et; return m; });
-  const soyDueno = MP.rol === 'dueno';
-  const pal = { ...PAL.felipe, id: 'amigo', gorra: '#e04040', remera: '#e04040' };
+  const soyDueno = MP.id < rivalId; // de los dos, el de id menor es el que manda el estado (igual en las dos pantallas)
+  const pal = MP.jugadores[rivalId] ? palJugador(MP.jugadores[rivalId]) : { ...PAL.felipe, id: 'amigo', gorra: '#e04040', remera: '#e04040' };
   const escenaPrevia = S.escena;
   MP.cola = MP.cola.filter(m => m.tipo === 'chau');
   await transicionBatalla();
@@ -344,9 +443,9 @@ async function batallaPvP(equipoRival, nombreRival, semilla) {
       break;
     }
     const mia = acc.t === 'mov' ? { t: 'mov', i: bt.yo.movs.indexOf(acc.mv) } : acc.t === 'cambio' ? { t: 'cambio', i: acc.idx } : { t: 'rendir' };
-    mpEnviar({ tipo: 'accion', turno, ...mia });
+    mpEnviar({ tipo: 'accion', para: rivalId, turno, ...mia });
     await decir(`Esperando a ${nombreRival}...`, { mantener: true });
-    const suya = await mpEsperar(m => m.tipo === 'accion' && m.turno === turno, 180);
+    const suya = await mpEsperar(m => m.tipo === 'accion' && m.turno === turno && m.de === rivalId, 180, rivalId);
     ui.dialogo = null;
     if (!suya) { resultado = await corte(); break; }
     if (mia.t === 'rendir') { await decir('Te rendiste.'); resultado = 'pierde'; break; }
@@ -379,7 +478,7 @@ async function batallaPvP(equipoRival, nombreRival, semilla) {
       if (de.ps <= 0) break;
     }
     await finDeTurno();
-    if (!(await sincronizarPvP(turno, rivales, soyDueno))) { resultado = await corte(); break; }
+    if (!(await sincronizarPvP(turno, rivales, soyDueno, rivalId))) { resultado = await corte(); break; }
     // Criaturas debilitadas
     const caeRival = bt.rival.ps <= 0, caeYo = bt.yo.ps <= 0;
     if (caeRival) await debilitar('r');
@@ -394,12 +493,12 @@ async function batallaPvP(equipoRival, nombreRival, semilla) {
         idx = await pantallaEquipo({ forzado: true, msg: 'Elegí quién sigue peleando.' });
         if (S.equipo[idx].ps <= 0) { await decir('¡Esa criatura no tiene energía!'); idx = -1; }
       }
-      mpEnviar({ tipo: 'reemplazo', turno, i: idx });
+      mpEnviar({ tipo: 'reemplazo', para: rivalId, turno, i: idx });
       entradas.push(['yo', idx]);
     }
     if (caeRival) {
       await decir(`${nombreRival} está eligiendo quién sigue...`, { mantener: true });
-      const r = await mpEsperar(m => m.tipo === 'reemplazo' && m.turno === turno, 120);
+      const r = await mpEsperar(m => m.tipo === 'reemplazo' && m.turno === turno && m.de === rivalId, 120, rivalId);
       ui.dialogo = null;
       if (!r) { resultado = await corte(); break turnos; }
       entradas.push(['rival', r.i]);
@@ -412,6 +511,7 @@ async function batallaPvP(equipoRival, nombreRival, semilla) {
   else if (resultado === 'empate') await decir('¡Empate! Las dos criaturas cayeron al mismo tiempo.');
   await fundido(1, 14);
   S.equipo = original; // las peleas entre amigos no gastan energía ni dan experiencia
+  MP.duelo = null;
   bt = null;
   ui.dialogo = null;
   S.escena = escenaPrevia === 'batalla' ? 'mundo' : escenaPrevia;
@@ -419,13 +519,13 @@ async function batallaPvP(equipoRival, nombreRival, semilla) {
   return resultado;
 }
 // El dueño manda cómo quedó el turno y el invitado lo copia
-async function sincronizarPvP(turno, rivales, soyDueno) {
+async function sincronizarPvP(turno, rivales, soyDueno, rivalId) {
   const foto = (eq, act) => ({ ps: eq.map(m => m.ps), act: eq.indexOf(act), et: { ...act.et } });
   if (soyDueno) {
-    mpEnviar({ tipo: 'estado', turno, d: foto(S.equipo, bt.yo), i: foto(rivales, bt.rival), sol: bt.sol || 0, lluvia: bt.lluvia || 0, nieve: bt.nieve || 0 });
+    mpEnviar({ tipo: 'estado', para: rivalId, turno, d: foto(S.equipo, bt.yo), i: foto(rivales, bt.rival), sol: bt.sol || 0, lluvia: bt.lluvia || 0, nieve: bt.nieve || 0 });
     return true;
   }
-  const e = await mpEsperar(m => m.tipo === 'estado' && m.turno === turno, 60);
+  const e = await mpEsperar(m => m.tipo === 'estado' && m.turno === turno && m.de === rivalId, 60, rivalId);
   if (!e) return false;
   const aplicar = (eq, f, lado) => {
     f.ps.forEach((ps, i) => { if (eq[i]) eq[i].ps = ps; });
@@ -436,4 +536,117 @@ async function sincronizarPvP(turno, rivales, soyDueno) {
   aplicar(rivales, e.d, 'r');
   bt.sol = e.sol; bt.lluvia = e.lluvia; bt.nieve = e.nieve;
   return true;
+}
+
+// =====================================================================================
+// ===== COMBATE EN EQUIPO CONTRA LOS CLANES (pedido de Felipe, 04/12/2026) =====
+// Si un amigo de la sala está cerca cuando un clan te corta el paso, pueden pelear JUNTOS:
+// un COMBATE DOBLE, una criatura de cada uno, contra el RECLUTA y el JEFE a la vez.
+// Los dos juegan la misma pelea: cada uno elige el ataque de SU criatura y se lo manda al otro.
+// El que invitó manda cómo quedó todo al final de cada turno (así nunca se desincronizan).
+// =====================================================================================
+function equipoClan(o) { return [...o.recluta, ...o.jefe].map(([id, l]) => crearCriatura(id, l)); }
+function limpiarCopia(eq) { return eq.map(m => { delete m.et; for (const k of Object.keys(m)) if (k[0] === '_') delete m[k]; return m; }); }
+
+async function invitarCoop(j, o) {
+  const c = CLANES[o.clan];
+  const semilla = Math.floor(Math.random() * 2 ** 31);
+  const rivales = equipoClan(o);
+  mpEnviar({ tipo: 'coopInvita', para: j.id, clave: o.clan + o.vez, equipo: copiaEquipo(), rivales: JSON.parse(JSON.stringify(rivales)), semilla });
+  await decir(`Le pediste ayuda a ${j.nombre} contra el ${c.nombre}. Esperando...`, { mantener: true });
+  const r = await mpEsperar(m => m.tipo === 'coopResp' && m.de === j.id, 40, j.id);
+  ui.dialogo = null;
+  if (!r || !r.ok) { await decir(r ? `${j.nombre} no puede ayudarte ahora.` : `${j.nombre} no respondió.`); return null; }
+  return await batallaCoop(o, j.id, r.equipo, j.nombre, semilla, true, rivales);
+}
+async function aceptarCoop(ev) {
+  const o = ENCUENTROS_CLANES.find(e => e.clan + e.vez === ev.clave);
+  if (!o) return;
+  const c = CLANES[o.clan];
+  if (!S.equipo.some(m => m.ps > 0)) { mpEnviar({ tipo: 'coopResp', para: ev.de, ok: false }); await decir(`${ev.nombre} te pidió ayuda contra el ${c.nombre}, pero tus criaturas no tienen energía.`); return; }
+  const si = await siNo(`¡${ev.nombre} te pide ayuda contra el ${c.nombre}! ¿Pelean juntos?`);
+  mpEnviar({ tipo: 'coopResp', para: ev.de, ok: si, equipo: copiaEquipo() });
+  if (si) await batallaCoop(o, ev.de, ev.equipo, ev.nombre, ev.semilla, false, limpiarCopia(ev.rivales));
+}
+
+async function batallaCoop(o, amigoId, equipoAmigo, nombreAmigo, semilla, soyDueno, rivales) {
+  const c = CLANES[o.clan];
+  const aliados = limpiarCopia(equipoAmigo);
+  const coop = {
+    aliados, soyDueno, nombreAmigo, rng: semillaAzar(semilla), equipoRival: rivales, miRemp: -1,
+    // Cada turno: mando lo que hace mi criatura y espero lo que hace la de mi amigo
+    async intercambiar(acciones) {
+      const t = bt.turno, a = acciones[0];
+      const mia = a && a.t === 'mov' ? { t: 'mov', i: a.m.movs.indexOf(a.mv), obj: a.obj } : { t: 'nada' };
+      mpEnviar({ tipo: 'coopAcc', para: amigoId, turno: t, acc: mia });
+      await decir(`Esperando a ${nombreAmigo}...`, { mantener: true });
+      const r = await mpEsperar(m => m.tipo === 'coopAcc' && m.turno === t && m.de === amigoId, 180, amigoId);
+      ui.dialogo = null;
+      if (!r) return 'corte';
+      if (r.acc.t !== 'mov') return [];
+      const m = bt.L.y.find(x => x && aliados.includes(x) && x.ps > 0 && !x._oculto);
+      if (!m) return [];
+      return [{ t: 'mov', m, lado: 'y', mv: r.acc.i >= 0 && m.movs[r.acc.i] ? m.movs[r.acc.i] : { id: 'forcejeo', pp: 1 }, obj: r.acc.obj || 0 }];
+    },
+    // Al final del turno: cada uno avisa a quién mandó si se le cayó la criatura, y el que invitó manda cómo quedó todo
+    async sincronizar() {
+      const t = bt.turno;
+      mpEnviar({ tipo: 'coopRemp', para: amigoId, turno: t, idx: coop.miRemp });
+      coop.miRemp = -1;
+      const r = await mpEsperar(m => m.tipo === 'coopRemp' && m.turno === t && m.de === amigoId, 120, amigoId);
+      if (r && r.idx >= 0 && aliados[r.idx]) {
+        const i = bt.L.y.findIndex(x => x && aliados.includes(x));
+        if (i >= 0 && (bt.L.y[i]._oculto || bt.L.y[i].ps <= 0)) {
+          await entrarMulti('y', i, aliados[r.idx], `¡${nombreAmigo} manda a ${nombreDe(aliados[r.idx])}!`);
+          await alEntrarMulti(aliados[r.idx]);
+        }
+      }
+      const foto = eq => eq.map(m => m.ps);
+      if (soyDueno) {
+        mpEnviar({ tipo: 'coopEst', para: amigoId, turno: t, rivales: foto(bt.equipoRival), mios: foto(S.equipo), suyos: foto(aliados),
+          sol: bt.sol || 0, lluvia: bt.lluvia || 0, nieve: bt.nieve || 0 });
+      } else {
+        const e = await mpEsperar(m => m.tipo === 'coopEst' && m.turno === t && m.de === amigoId, 60, amigoId);
+        if (e) {
+          const poner = (eq, ps) => ps.forEach((v, i) => { if (eq[i]) { eq[i].ps = v; eq[i]._psv = v; } });
+          poner(bt.equipoRival, e.rivales); poner(aliados, e.mios); poner(S.equipo, e.suyos);
+          bt.sol = e.sol; bt.lluvia = e.lluvia; bt.nieve = e.nieve;
+          await revisarCaidos();
+        }
+      }
+    },
+  };
+  MP.duelo = amigoId;
+  const nombre = `${c.nombre}`;
+  const r = await batalla({ entrenador: { nombre, pal: PAL[c.palJefe], equipo: [] }, coop });
+  MP.duelo = null;
+  if (r === 'gana') {
+    S.flags['ent_' + o.idR] = true; S.flags['ent_' + o.idJ] = true;
+    const jefe = MAPAS[o.mapa].npcs.find(n => n.id === o.idJ);
+    if (jefe && jefe._gana) await decir(jefe._gana);
+    if (jefe && jefe._alGanar) await jefe._alGanar();
+    await decir(`¡${nombreAmigo} y Felipe le ganaron juntos al ${c.nombre}!`);
+    guardar();
+  } else if (r === 'pierde') {
+    await decir(`El ${c.nombre} fue demasiado fuerte esta vez... ¡Curen a sus criaturas y vuelvan a intentarlo!`);
+  }
+  return r;
+}
+
+// Cuando un clan corta el paso y hay un amigo de la sala cerca, se puede pelear en equipo
+for (const o of ENCUENTROS_CLANES) {
+  const d = o.disparador;
+  if (!d) continue;
+  const viejo = d.accion;
+  d.accion = async () => {
+    const j = mpConAmigo() ? amigoMasCerca(5) : null;
+    if (j && !S.flags['ent_' + o.idR] && S.equipo.some(m => m.ps > 0)) {
+      await decir(`¡Alto! ¡El ${CLANES[o.clan].nombre} les corta el paso!`);
+      if (await siNo(`¿Pelean JUNTOS con ${j.nombre}? (combate doble: una criatura cada uno)`)) {
+        const r = await invitarCoop(j, o);
+        if (r) return;
+      }
+    }
+    await viejo();
+  };
 }

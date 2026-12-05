@@ -1251,7 +1251,7 @@ function entrenadorNPC(o) {
       const clave = 'ent_' + o.id;
       if (S.flags[clave]) { await decir(o.despues); return; }
       for (const t of o.antes) await decir(t);
-      const r = await batalla({ entrenador: { nombre: o.nombre, pal: o.pal, equipo: o.equipo } });
+      const r = await batalla({ entrenador: { nombre: o.nombre, pal: o.pal, equipo: o.equipo }, doble: !!o.doble });
       if (r === 'gana') {
         S.flags[clave] = true;
         await decir(o.gana);
@@ -4399,7 +4399,8 @@ function encuentroClan(o) {
   m.npcs.push(recluta, jefe);
   // Si Felipe quiere salir por ahí (zona = las dos baldosas antes de la salida), el clan le corta el paso.
   // Si pierde una batalla, vuelve al CEMIC; así que después de esto, o les ganó a los dos o ya no está acá.
-  m.disparadores = (m.disparadores || []).concat([{
+  o.idR = idR; o.idJ = idJ;
+  m.disparadores = (m.disparadores || []).concat([o.disparador = {
     prueba: (x, y) => !listo() && o.zona.some(([zx, zy]) => zx === x && zy === y),
     accion: async () => {
       const r = npcPorId(idR), j = npcPorId(idJ);
@@ -5040,6 +5041,7 @@ for (const o of ENCUENTROS_CLANES) {
   const r = m.npcs.find(n => n.id === `clan_${o.clan}${vez}_r`), j = m.npcs.find(n => n.id === `clan_${o.clan}${vez}_j`);
   const pelea = (n, nombre, equipo, antes, gana, alGanar) => {
     const viejo = entrenadorNPC({ id: n.id, x: n.x, y: n.y, dir: n.dir, pal: n.pal, nombre, equipo, antes, gana, despues: '...' });
+    n._gana = gana; n._alGanar = alGanar; // para el combate en equipo (multijugador)
     n.hablar = async () => {
       if (S.flags['ent_' + n.id]) return;
       await viejo.hablar();
@@ -5631,9 +5633,9 @@ function anomaliaPaso() {
     if (!S.equipo.some(m => m.ps > 0)) { await decir('Tus criaturas no tienen energía. ¡Curalas en el CEMIC de PLAZA DE MULAS!'); return; }
     await decir('REGIOHM: ¡¡GROOOOAAAAR!!');
     await decir('Las SEIS gemas brillan en su corona: REGIOHM está a NIVEL 90. ¡Es muchísimo más fuerte que cualquier criatura!');
-    await decir('Solo no se puede: ¡TODO tu equipo sale a pelear JUNTO, acá mismo en la cumbre!');
-    await decir('Caminá con las flechas y apretá A para que ataquen todas juntas. Cuando el piso se ponga ROJO... ¡salí de ahí!');
-    const r = await peleaMapaRegiohm(reg);
+    await decir('Solo no se puede: ¡las SEIS criaturas de tu equipo salen a pelear JUNTAS contra él!');
+    await decir('En cada turno elegís el ataque de cada una. Ojo: REGIOHM ataca dos veces por turno y cada tanto ruge contra todas.');
+    const r = await peleaRegiohmPorTurnos();
     if (r !== 'gana') { await decir('REGIOHM sigue furioso en la cumbre, esperando...'); return; }
     await decir('REGIOHM cayó de rodillas sobre la nieve... y todo quedó en silencio.');
     await destello(16);
@@ -6492,3 +6494,8 @@ for (const [mapa, id, peso] of [['pampa', 'brasiolo', 5], ['caldenal', 'brasiolo
   const m = MAPAS[mapa];
   if (m && m.encuentros && !m.encuentros.lista.some(([e]) => e === id)) m.encuentros.lista.push([id, peso]);
 }
+
+// ===== Familia de COBIJOSO en la naturaleza (04/12/2026) =====
+// TRAPOILLO: trapos viejos entre las piedras de las RUINAS DE QUILMES. TAPIZOR: vuela sobre la LÍNEA SUR.
+MAPAS.quilmes.encuentros.lista.push(['trapoillo', 10]);
+MAPAS.ruta14.encuentros.lista.push(['tapizor', 8]);

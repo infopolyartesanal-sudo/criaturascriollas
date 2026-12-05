@@ -736,7 +736,7 @@ async function pantallaEquipo(op) {
 function preEvos(id) {
   const r = [];
   for (const [k, e] of Object.entries(ESPECIES)) {
-    const viaNivel = e.evo && e.evo.a === id;
+    const viaNivel = e.evo && (e.evo.a === id || e.evo.alt === id || e.evo.hembra === id);
     const viaPiedra = e.evoPiedra && Object.values(e.evoPiedra).includes(id);
     if ((viaNivel || viaPiedra) && !r.includes(k)) r.push(k, ...preEvos(k));
   }
@@ -1183,7 +1183,8 @@ function dibujarMundo() {
   let frame = 0;
   if (S.moviendo && !S.bici) frame = S.prog < 10 ? 1 + S.pasoAlt : 0;
   entes.push({ y: ppy, x: ppx, pal: PAL.felipe, dir: S.dir, f: frame, yo: true, tx: S.x, ty: S.y });
-  if (mpConAmigo() && MP.otro.mapa === S.mapa && MP.otro.x !== undefined) entes.push({ y: MP.otro.y * T, x: MP.otro.x * T, pal: PAL_AMIGO, dir: MP.otro.dir || 0, f: 0, tx: MP.otro.x, ty: MP.otro.y });
+  entes.push(...entesMP()); // los otros jugadores de la sala (multijugador)
+  ui._cam = { x: cx, y: cy };
   prepararSalvajes();
   if (ui.raid) { dibujarRaidAbajo(cx, cy); entes.push(...seguidoresRaid()); } // pelea en el mapa contra REGIOHM
   for (const c of SALV.lista) {
@@ -1266,7 +1267,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN REGISTRO Y CLIMAS · 04/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN DOBLES Y SALAS DE 8 · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1324,7 +1325,7 @@ function azar() { return bt && bt.rng ? bt.rng() : Math.random(); }
 function mult(etapa) { return etapa >= 0 ? (2 + etapa) / 2 : 2 / (2 - etapa); }
 function calcularDanio(at, de, mv) {
   const L = at.nivel;
-  const a = at.atk * mult(at.et.atk), d = de.def * mult(de.et.def);
+  const a = at.atk * mult(at.et.atk), d = de.def * mult(tieneEf(habDe(at), 'allanamiento') ? Math.min(0, de.et.def) : de.et.def);
   let base = Math.floor(Math.floor(Math.floor(2 * L / 5 + 2) * mv.pot * a / d) / 50) + 2;
   const ha = habDe(at), hd = habDe(de);
   const stab = tiposDe(at).includes(mv.tipo) ? (tieneEf(ha, 'adaptable') ? 2 : 1.5) : 1;
@@ -1345,6 +1346,7 @@ function calcularDanio(at, de, mv) {
   if (bt.lluvia > 0 && mv.tipo === 'AGUA') extra *= 1.3;
   if (bt.lluvia > 0 && mv.tipo === 'FUEGO') extra *= 0.7;
   if (tieneEf(hd, 'filtro') && ef > 1) extra *= 0.75;
+  if (tieneEf(hd, 'mantaProtectora')) extra *= 0.8;
   if (tieneEf(hd, 'animaGlacial') && de.ps === de.psMax) extra *= 0.5;
   if (tieneEf(ha, 'sobrecarga')) extra *= 1.3;
   if (tieneEf(ha, 'punoFerreo') && mv.punio) extra *= 1.3;
@@ -1362,7 +1364,8 @@ function calcularDanio(at, de, mv) {
   return { danio: Math.max(1, Math.floor(base * stab * ef * (critico ? 1.5 : 1) * azarDanio * extra)), ef, critico };
 }
 function nombreBatalla(m) {
-  if (m === bt.yo) return nombreDe(m);
+  if (bt.multi && bt.aliados && bt.aliados.includes(m)) return nombreDe(m) + ' aliado';
+  if (m === bt.yo || (bt.multi && esLadoY(m))) return nombreDe(m);
   return nombreDe(m) + (bt.tipo === 'salvaje' ? ' salvaje' : ' enemigo');
 }
 
@@ -1372,6 +1375,8 @@ async function transicionBatalla() {
 }
 
 async function batalla(op) {
+  // Combates DOBLES, cooperativos y la pelea de TODO el equipo contra REGIOHM: ver js/dobles.js
+  if (op.doble || op.todos || op.coop) return batallaMulti(op);
   const escenaPrevia = S.escena;
   await transicionBatalla();
   const ent = op.entrenador;
@@ -1575,6 +1580,7 @@ async function menuBatalla() {
     if (pressed.down && i < 2) i += 2;
     bt.idxMenu = i;
     if (pressed.a) return i;
+    if (pressed.b && bt.menu.puedeVolver) return -1;
   }
 }
 async function menuMovs() {
@@ -1641,7 +1647,7 @@ async function turnoDeTodos() {
 function elegirMovRival() {
   const r = bt.rival, op = r.movs.filter(m => m.pp > 0);
   if (!op.length) return { id: 'forcejeo', pp: 1 };
-  if (bt.tipo === 'salvaje' || Math.random() < 0.3) return op[Math.floor(Math.random() * op.length)];
+  if (bt.tipo === 'salvaje' || azar() < 0.3) return op[Math.floor(azar() * op.length)];
   let mejor = op[0], val = -1;
   for (const m of op) {
     const M = MOVS[m.id];
@@ -1652,6 +1658,13 @@ function elegirMovRival() {
 }
 
 async function animarPS(m) {
+  if (bt.multi) { // en los combates de a varios cada criatura tiene su propia barra
+    if (m._psv === undefined) m._psv = m.ps;
+    const paso = Math.max(0.25, m.psMax / 48);
+    while (Math.abs(m._psv - m.ps) > 0.01) { const d = m.ps - m._psv; m._psv += Math.sign(d) * Math.min(Math.abs(d), paso); await esperar(1); }
+    m._psv = m.ps;
+    return;
+  }
   const lado = m === bt.yo ? 'y' : 'r';
   const paso = Math.max(0.25, m.psMax / 48);
   while (Math.abs(bt.ps[lado] - m.ps) > 0.01) {
@@ -1747,7 +1760,7 @@ async function ejecutarMov(at, de, slot, quien) {
     }
     const r = calcularDanio(at, de, M);
     if (r.ef === 0) { await decir(`No afecta a ${nombreBatalla(de)}...`, { auto: 50 }); return; }
-    bt.parp[ladoDe] = 16;
+    parpadeo(de, 16);
     await esperar(16);
     const lleno = de.ps === de.psMax;
     let aguanto = false;
@@ -1793,7 +1806,7 @@ async function ejecutarMov(at, de, slot, quien) {
   if (nuevo === objetivo.et[stat]) { await decir(`¡${nombreStat} de ${nombreBatalla(objetivo)} no puede cambiar más!`, { auto: 50 }); return; }
   if (nuevo < -6 || nuevo > 6) { await decir(`¡${nombreStat} de ${nombreBatalla(objetivo)} no puede cambiar más!`, { auto: 50 }); return; }
   objetivo.et[stat] = nuevo;
-  bt.parp[objetivo === bt.yo ? 'y' : 'r'] = 10;
+  parpadeo(objetivo, 10);
   await esperar(10);
   await decir(`¡${signo === '+' ? 'Subió' : 'Bajó'}${cuanto > 1 ? ' mucho' : ''} ${stat === 'atk' ? 'el' : 'la'} ${nombreStat} de ${nombreBatalla(objetivo)}!`, { auto: 50 });
   if (signo === '-' && objetivo !== at) await competitivo(objetivo);
@@ -1817,8 +1830,11 @@ function prioridad(m, slot) {
   if (tieneEf(habDe(m), 'alas') && M.tipo === 'VOLADOR' && m.ps === m.psMax) p += 1;
   return p;
 }
+function parpadeo(m, n) { if (bt.multi) m._parp = n; else bt.parp[m === bt.yo ? 'y' : 'r'] = n; }
+// Las criaturas que están peleando ahora (en los combates dobles son más de dos)
+function activos() { return bt.multi ? [...bt.L.y, ...bt.L.r].filter(m => m && !m._oculto) : [bt.yo, bt.rival]; }
 async function anunciarHab(m) {
-  bt.parp[m === bt.yo ? 'y' : 'r'] = 8;
+  parpadeo(m, 8);
   const nombre = m._anuncio || habDe(m).nombre; delete m._anuncio;
   await decir(`¡${nombre} de ${nombreBatalla(m)}!`, { auto: 40 });
 }
@@ -1832,8 +1848,11 @@ async function cambiarEtapa(m, stat, n, callado) {
 async function alEntrar(m) {
   if (!bt || m.et.entro) return;
   m.et.entro = true;
-  const h = habDe(m), otro = m === bt.yo ? bt.rival : bt.yo;
-  const lado = m === bt.yo ? 'y' : 'r';
+  const h = habDe(m);
+  const lado = (m === bt.yo || (bt.multi && esLadoY(m))) ? 'y' : 'r';
+  // En los combates dobles, Intimidación y compañía les bajan algo a TODOS los rivales que están en el campo
+  const otros = bt.multi ? bt.L[lado === 'y' ? 'r' : 'y'].filter(o => o && o.ps > 0 && !o._oculto) : [m === bt.yo ? bt.rival : bt.yo].filter(Boolean);
+  const otro = otros[0];
   if (bt.escudo && bt.escudo[lado]) {
     bt.escudo[lado] = false;
     await decir(`¡El escudo de hielo protege a ${nombreBatalla(m)}!`, { auto: 45 });
@@ -1842,13 +1861,17 @@ async function alEntrar(m) {
   if (tieneEf(h, 'intimidacion')) {
     if (!otro || otro.ps <= 0) { m.et.entro = false; return; } // se activa cuando haya rival
     await anunciarHab(m);
-    if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
-    else { await cambiarEtapa(otro, 'atk', -1); await competitivo(otro); }
+    for (const otro of otros) {
+      if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
+      else { await cambiarEtapa(otro, 'atk', -1); await competitivo(otro); }
+    }
   } else if (tieneEf(h, 'espadaRuinosa')) {
     if (!otro || otro.ps <= 0) { m.et.entro = false; return; }
     await anunciarHab(m);
-    if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
-    else { await cambiarEtapa(otro, 'def', -1); await competitivo(otro); }
+    for (const otro of otros) {
+      if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
+      else { await cambiarEtapa(otro, 'def', -1); await competitivo(otro); }
+    }
   } else if (tieneEf(h, 'veloz')) {
     await anunciarHab(m); await cambiarEtapa(m, 'vel', 1);
   } else if (tieneEf(h, 'nevada')) {
@@ -1858,8 +1881,10 @@ async function alEntrar(m) {
   } else if (tieneEf(h, 'acoso')) {
     if (!otro || otro.ps <= 0) { m.et.entro = false; return; }
     await anunciarHab(m);
-    if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
-    else { await cambiarEtapa(otro, 'vel', -1); await competitivo(otro); }
+    for (const otro of otros) {
+      if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
+      else { await cambiarEtapa(otro, 'vel', -1); await competitivo(otro); }
+    }
   } else if (tieneEf(h, 'llovizna')) {
     await anunciarHab(m);
     bt.lluvia = 5; bt.sol = 0; bt.nieve = 0;
@@ -1925,9 +1950,9 @@ async function finDeTurno() {
   if (bt.nieve > 0 && --bt.nieve === 0) await decir('Paró de nevar.', { auto: 45 });
   if (bt.campo && --bt.campo.t <= 0) { const c = CAMPOS[bt.campo.tipo]; bt.campo = null; await decir(c.fin, { auto: 45 }); }
   if (bt.campo && bt.campo.tipo === 'pampa') { // el pasto de la pampa cura un poquito a las dos
-    for (const m of [bt.yo, bt.rival]) if (m && m.ps > 0 && m.ps < m.psMax) { m.ps = Math.min(m.psMax, m.ps + Math.max(1, Math.floor(m.psMax / 16))); await animarPS(m); }
+    for (const m of activos()) if (m && m.ps > 0 && m.ps < m.psMax) { m.ps = Math.min(m.psMax, m.ps + Math.max(1, Math.floor(m.psMax / 16))); await animarPS(m); }
   }
-  for (const m of [bt.yo, bt.rival]) {
+  for (const m of activos()) {
     if (!m || m.ps <= 0) continue;
     const h = habDe(m);
     if (tieneEf(h, 'regenera') && m.ps < m.psMax) {
@@ -1943,6 +1968,7 @@ async function finDeTurno() {
     if (tieneEf(h, 'animaGlacial') && (m.et.vel || 0) < 6) { await anunciarHab(m); await cambiarEtapa(m, 'vel', 1); }
     if (tieneEf(h, 'impulso') && (m.et.vel || 0) < 6) { await anunciarHab(m); await cambiarEtapa(m, 'vel', 1); }
     if (tieneEf(h, 'corona')) await coronaInfinito(m);
+    if (m.et && m.et.veneno && tieneEf(h, 'mudar') && Math.random() < 1 / 3) { await anunciarHab(m); m.et.veneno = false; await decir(`¡${nombreBatalla(m)} cambió de tela y se sacó el VENENO!`, { auto: 45 }); }
     if (m.et && m.et.veneno && m.ps > 0) {
       m.ps = Math.max(0, m.ps - Math.max(1, Math.ceil(m.psMax / 10)));
       await animarPS(m);
@@ -1963,8 +1989,8 @@ async function coronaInfinito(m) {
   await decir(`¡Las seis gemas giraron! ${nombreBatalla(m)} ahora es de tipo PSÍQUICO/${nombreTipo(nuevo)}.`, { auto: 60 });
   const cc = CORONA_CLIMA[nuevo];
   if (cc) { if (CLIMAS[cc]) await ponerClima(cc, true); else await ponerCampo(cc, true); }
-  const otro = m === bt.yo ? bt.rival : bt.yo;
-  if (otro && otro.ps > 0 && otro.et && ['atk', 'def', 'vel'].some(k => (otro.et[k] || 0) > 0)) {
+  const otros = bt.multi ? bt.L[esLadoY(m) ? 'r' : 'y'].filter(Boolean) : [m === bt.yo ? bt.rival : bt.yo];
+  for (const otro of otros) if (otro && otro.ps > 0 && otro.et && ['atk', 'def', 'vel'].some(k => (otro.et[k] || 0) > 0)) {
     for (const k of ['atk', 'def', 'vel']) if ((otro.et[k] || 0) > 0) otro.et[k] = 0;
     await decir(`¡El destello del portal le borró las mejoras a ${nombreBatalla(otro)}!`, { auto: 50 });
   }
@@ -1994,7 +2020,7 @@ async function sumarExp(m, gana, peleando) {
     m.nivel++;
     recalcular(m);
     m.ps += m.psMax - antes;
-    if (peleando) bt.ps.y = m.ps;
+    if (peleando) { bt.ps.y = m.ps; m._psv = m.ps; }
     await decir(`¡${nombreDe(m)} subió al nivel ${m.nivel}!`);
     for (const [nv, mv] of ESPECIES[m.id].movs) if (nv === m.nivel) await aprender(m, mv);
   }
@@ -2089,6 +2115,8 @@ async function revisarEvoluciones() {
     if (!evo || m.nivel < evo.nivel) continue;
     // Algunas evolucionan distinto si son hembra (Sparknight → Lumisprite); se sortea una sola vez
     if (evo.hembra && m.hembra === undefined) m.hembra = Math.random() < 0.5;
+    // Tapizor elige su camino: ATAQUE más alto → COBIJOSO; si no, ALMOHADONF (el tanque)
+    if (evo.alt) { await evolucionar(m, m.atk > m.def ? evo.a : evo.alt); continue; }
     await evolucionar(m, evo.hembra && m.hembra ? evo.hembra : evo.a);
   }
 }
@@ -2151,7 +2179,8 @@ function dibujarBatalla() {
   if (bt.lluvia > 0) { b.fillStyle = 'rgba(70,100,170,0.55)'; for (let i = 0; i < 40; i++) { const x = (i * 53 + tick * 3) % W, y = (i * 29 + tick * 6) % 112; b.fillRect(x, y, 1, 5); } }
   if (bt.nieve > 0) { b.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) { const x = (i * 41 + Math.round(Math.sin((tick + i * 20) / 18) * 4)) % W, y = (i * 23 + tick) % 112; b.fillRect(x, y, 2, 2); } }
   if (bt.entVis && bt.ent) b.drawImage(spriteChar(bt.ent.pal, 0, 0), 152 + (bt.entDX || 0), 8, 48, 48);
-  if (bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
+  if (bt.multi) dibujarMulti();
+  if (!bt.multi && bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
     const sp = spriteDe(bt.rival);
     b.save(); b.beginPath(); b.rect(0, 0, W, 66); b.clip();
     const rr = respiro(0); // respiran: se estiran un poquito para arriba y vuelven
@@ -2165,7 +2194,7 @@ function dibujarBatalla() {
       b.globalAlpha = 1;
     });
   }
-  if (bt.yo && bt.yoVis && !(bt.parp.y > 0 && (bt.parp.y-- >> 1) % 2)) {
+  if (!bt.multi && bt.yo && bt.yoVis && !(bt.parp.y > 0 && (bt.parp.y-- >> 1) % 2)) {
     b.save(); b.beginPath(); b.rect(0, 0, W, 112); b.clip();
     const ry = respiro(2.2);
     b.drawImage(spriteDe(bt.yo, true), 30 + bt.yDX - ry / 2, 50 + bt.yDY - ry, 64 + ry, 64 + ry);
@@ -2196,12 +2225,17 @@ function cajaInfo(m, x, y, w, h, mio) {
 }
 function uiBatalla() {
   if (!bt) return;
-  if (bt.rival && bt.rivalVis) cajaInfo(bt.rival, 8, 8, 108, 40, false);
-  if (bt.yo && bt.yoVis) cajaInfo(bt.yo, 124, 62, 112, 50, true);
+  if (bt.multi) cajasMulti();
+  else {
+    if (bt.rival && bt.rivalVis) cajaInfo(bt.rival, 8, 8, 108, 40, false);
+    if (bt.yo && bt.yoVis) cajaInfo(bt.yo, 124, 62, 112, 50, true);
+  }
   caja(0, 112, W, 48, 'batalla');
   const mn = bt.menu;
   if (!mn || ui.dialogo || ui.equipo || ui.mochila) return;
-  if (mn.modo === 'principal') {
+  if (mn.modo === 'blanco') { // elegir a quién atacar (combates dobles)
+    envolver(mn.texto, 220, 8).slice(0, 2).forEach((l, i) => txt(l, 11, 124 + i * 16, { c: '#ffffff', sombra: '#5a6a7a' }));
+  } else if (mn.modo === 'principal') {
     envolver(mn.texto, 98, 8).slice(0, 2).forEach((l, i) => txt(l, 11, 124 + i * 16, { c: '#ffffff', sombra: '#5a6a7a' }));
     caja(112, 112, 128, 48, 'normal');
     ['LUCHAR', 'MOCHILA', 'EQUIPO', 'HUIR'].forEach((o, i) => {
