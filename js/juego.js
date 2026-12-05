@@ -174,8 +174,10 @@ async function decir(texto, op = {}) {
   if (!op.mantener) ui.dialogo = null;
 }
 function dibujarDialogo() {
-  const d = ui.dialogo; if (!d) return;
+  const d = ui.dialogo; if (!d) { if (typeof desplazamientoDialogo === 'function') desplazamientoDialogo(); return; }
   const enBatalla = S.escena === 'batalla';
+  const sube = desplazamientoDialogo();
+  if (sube) { sc.save(); sc.translate(0, sube); }
   if (enBatalla) caja(0, 112, W, 48, 'batalla'); else caja(2, 114, W - 4, 44, 'normal');
   let resto = Math.floor(d.n);
   for (let i = 0; i < d.lineas.length; i++) {
@@ -185,6 +187,7 @@ function dibujarDialogo() {
     else txt(s, 12, 124 + i * 16);
   }
   if (d.listo && !d.auto && (tick >> 4) % 2 === 0) flechaAbajo(enBatalla ? 222 : 220, 146, enBatalla ? '#f8d030' : '#e05050');
+  if (sube) sc.restore();
 }
 
 // ---------- Menús ----------
@@ -1164,10 +1167,11 @@ function dibujarMundo() {
   const x1 = Math.min(mw - 1, Math.floor((cx + W) / T)), y1 = Math.min(mh - 1, Math.floor((cy + H) / T));
   const agua = (tick >> 5) % 2;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    let ch = m.grilla[y][x];
-    const img = ch === '~' ? TILES['~' + agua] : TILES[ch] || TILES['.'];
-    b.drawImage(img, x * T - cx, y * T - cy);
+    const ch = m.grilla[y][x];
+    b.drawImage(tileAnimado(ch, x, y, agua), x * T - cx, y * T - cy); // pasto y árboles con viento (js/animacion.js)
   }
+  pasoFXMundo(m);
+  sueloAnimado(m, x0, y0, x1, y1, cx, cy);
   for (const e of m.edificios || []) {
     const k = e.tipo + e.w + 'x' + e.h + e.puerta;
     if (!EDIF[k]) EDIF[k] = crearEdificio(e.tipo, e.w, e.h, e.puerta);
@@ -1179,7 +1183,7 @@ function dibujarMundo() {
     if (S.flags.inicial === bo.id || S.flags.inicialTomi === bo.id) continue;
     b.drawImage(spriteBoleadora(), bo.x * T - cx, bo.y * T - cy - 3);
   }
-  const entes = npcsVisibles().map(n => ({ y: n.y * T, x: n.x * T, pal: n.pal, dir: n.dir, f: 0, tx: n.x, ty: n.y, criatura: n.criatura }));
+  const entes = npcsVisibles().map(n => ({ y: n.y * T, x: n.x * T, pal: n.pal, dir: n.pal ? dirVisualNPC(n) : n.dir, f: 0, tx: n.x, ty: n.y, criatura: n.criatura }));
   let frame = 0;
   if (S.moviendo && !S.bici) frame = S.prog < 10 ? 1 + S.pasoAlt : 0;
   entes.push({ y: ppy, x: ppx, pal: PAL.felipe, dir: S.dir, f: frame, yo: true, tx: S.x, ty: S.y });
@@ -1202,6 +1206,7 @@ function dibujarMundo() {
       const c = e.salvaje;
       const salto = c.mov ? -Math.abs(Math.sin(c.prog / 16 * Math.PI)) * 3 : ((tick + c.x * 7) >> 4) % 2 ? -1 : 0;
       const img = miniCriatura(c.id);
+      if (!c.nace) sombraPj(e.x - cx, e.y - cy - 1, 5 + salto);
       b.save();
       if (c.nace > 0) b.globalAlpha = 1 - c.nace / 20;
       if (c.dir === 3) { b.translate(Math.round(e.x - cx) + 18, 0); b.scale(-1, 1); b.drawImage(img, 0, Math.round(e.y - cy - 6 + salto)); }
@@ -1222,10 +1227,12 @@ function dibujarMundo() {
       dibujarPersonaje(e.pal, e.dir, 0, e.x - cx, e.y - cy - 4 + ola);
       continue;
     }
+    sombraPj(e.x - cx, e.y - cy);
     dibujarPersonaje(e.pal, e.dir, e.f, e.x - cx, e.y - cy - 3 + bob);
     const enPasto = m.grilla[e.ty] && (m.grilla[e.ty][e.tx] === ',' || m.grilla[e.ty][e.tx] === 'u') && !(e.yo && S.moviendo && S.prog < 8);
     if (enPasto) b.drawImage(TILES[m.grilla[e.ty][e.tx]], 0, 9, 16, 7, e.x - cx, e.y - cy + 9, 16, 7);
   }
+  dibujarFXMundo(m, cx, cy); // hojitas, polvo y partículas del lugar
   // Lugares oscuros (Gimnasio 5): solo se ve un círculo alrededor de Felipe
   if (m.oscuro) {
     const fx = ppx - cx + 8, fy = ppy - cy + 6;
@@ -1267,7 +1274,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN ANIMACIONES NUEVAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN ANIMACIONES + MAPA · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {

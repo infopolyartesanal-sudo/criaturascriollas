@@ -606,3 +606,160 @@ async function animarEtapa(m, n) {
   }
   await esperar(12);
 }
+
+// =====================================================================================
+// ===== ANIMACIONES EN EL MAPA (modo historia, pedido de Felipe 05/12/2026) =====
+// - El pasto alto y los árboles se mueven con el viento (una ola que cruza el campo).
+// - Al pisar pasto alto se sacude y saltan hojitas; corriendo o en bici se levanta polvo.
+// - El agua brilla, la lava burbujea, las flores se mecen.
+// - Sombra debajo de todos los personajes y criaturas.
+// - Los vecinos miran para los costados cuando Felipe está lejos.
+// - Partículas del lugar: copos donde hay nieve, hojas que caen en los bosques, polvo en el
+//   desierto, luciérnagas en las cuevas, chispas cerca de la lava, mariposas en las flores.
+// - La caja de diálogo sube con un deslizamiento.
+// =====================================================================================
+const FXM = { parts: [], amb: [], sacude: {}, ultClave: null, ultMapa: null, perfil: null, ult: 0 };
+
+// --- Pasto y árboles que se mueven: se guardan 8 cuadros de cada baldosa ---
+const _tileOnda = {};
+function tileOndulado(ch, fr, amp, curva) {
+  const k = ch + fr + '_' + amp;
+  if (_tileOnda[k]) return _tileOnda[k];
+  const base = TILES[ch], c = nuevoCanvas(16, 16), x = c.getContext('2d');
+  x.drawImage(base, 0, 0);
+  const w = Math.sin((fr / 8) * Math.PI * 2);
+  for (let r = 0; r < 16; r++) {
+    const off = Math.round(w * amp * Math.pow(1 - r / 16, curva));
+    if (off) x.drawImage(base, 0, r, 16, 1, off, r, 16, 1);
+  }
+  return (_tileOnda[k] = c);
+}
+const TILE_VIENTO = { ',': [1.4, 1.2], u: [1.4, 1.2], T: [0.9, 2.2], Y: [0.9, 2.2], f: [1, 1.5], C: [0.6, 2.5] };
+function tileAnimado(ch, x, y, agua) {
+  if (ch === '~') return TILES['~' + agua];
+  const v = TILE_VIENTO[ch];
+  if (!v || !TILES[ch]) return TILES[ch] || TILES['.'];
+  const sac = FXM.sacude[x + ',' + y];
+  if (sac > 0) return tileOndulado(ch, (sac * 3) % 8, 2.2, 1);
+  const lento = ch === 'T' || ch === 'Y' || ch === 'C';
+  const fr = (((tick >> (lento ? 4 : 3)) - x - (y >> 1)) % 8 + 8) % 8; // la ola avanza hacia la derecha
+  return tileOndulado(ch, fr, v[0], v[1]);
+}
+
+// --- Qué tiene el mapa (para las partículas del ambiente) ---
+function perfilMapa(m) {
+  if (FXM.ultMapa === S.mapa && FXM.perfil) return FXM.perfil;
+  const cuenta = {};
+  for (const fila of m.grilla) for (const ch of fila) cuenta[ch] = (cuenta[ch] || 0) + 1;
+  const tot = m.grilla.length * m.grilla[0].length;
+  const fr = ch => (cuenta[ch] || 0) / tot;
+  let tipo = null;
+  if (fr('N') + fr('Z') > 0.12) tipo = 'nieve';
+  else if (fr('L') > 0.03) tipo = 'brasas';
+  else if (m.cueva || fr(':') > 0.25) tipo = 'luciernagas';
+  else if (fr('T') + fr('Y') > 0.18) tipo = 'hojas';
+  else if (fr('-') + fr('w') > 0.3) tipo = 'polvo';
+  else if (fr('f') > 0.02) tipo = 'mariposas';
+  FXM.ultMapa = S.mapa; FXM.amb = []; FXM.parts = [];
+  return (FXM.perfil = { tipo, interior: !!(cuenta['_'] && fr('_') > 0.3) });
+}
+function ambiente(m, cx, cy) {
+  const pf = perfilMapa(m);
+  if (!pf.tipo || pf.interior) return;
+  const max = { nieve: 40, hojas: 10, polvo: 12, luciernagas: 14, brasas: 18, mariposas: 5 }[pf.tipo];
+  if (FXM.amb.length < max && Math.random() < 0.25) {
+    const p = { t: 0, x: rnd(0, W), y: rnd(0, H), vx: 0, vy: 0, vida: 400, tipo: pf.tipo, fase: rnd(0, 6) };
+    if (pf.tipo === 'nieve') { p.y = -4; p.vx = rnd(-0.2, 0.1); p.vy = rnd(0.35, 0.7); p.tam = elegirDe([1, 1, 2]); }
+    if (pf.tipo === 'hojas') { p.y = -4; p.vx = rnd(0.1, 0.4); p.vy = rnd(0.25, 0.45); p.color = elegirDe(['#6ab048', '#a8c040', '#d0a040']); }
+    if (pf.tipo === 'polvo') { p.x = -6; p.vx = rnd(0.6, 1.2); p.vy = rnd(-0.1, 0.1); p.vida = 300; }
+    if (pf.tipo === 'luciernagas') { p.vida = 260; }
+    if (pf.tipo === 'brasas') { p.y = H + 2; p.vy = rnd(-0.7, -0.3); p.vida = 220; }
+    if (pf.tipo === 'mariposas') { p.color = elegirDe(['#f8f8f8', '#f8d040', '#f080c0', '#80b8f8']); p.vida = 600; p.vx = rnd(-0.4, 0.4); }
+    FXM.amb.push(p);
+  }
+  for (const p of FXM.amb) {
+    p.t++;
+    if (p.tipo === 'nieve') p.x += p.vx + Math.sin((p.t + p.fase * 20) / 25) * 0.25;
+    else if (p.tipo === 'hojas') p.x += p.vx + Math.sin((p.t + p.fase * 20) / 18) * 0.5;
+    else if (p.tipo === 'luciernagas' || p.tipo === 'mariposas') { p.x += Math.sin((p.t + p.fase * 30) / 40) * 0.4 + p.vx; p.y += Math.cos((p.t + p.fase * 30) / 33) * 0.3; }
+    else p.x += p.vx + (p.tipo === 'brasas' ? Math.sin(p.t / 10 + p.fase) * 0.3 : 0);
+    p.y += p.vy;
+  }
+  FXM.amb = FXM.amb.filter(p => p.t < p.vida && p.y < H + 6 && p.y > -10 && p.x > -10 && p.x < W + 10);
+  for (const p of FXM.amb) {
+    const v = Math.min(1, p.t / 20, (p.vida - p.t) / 30);
+    b.globalAlpha = Math.max(0, v);
+    if (p.tipo === 'nieve') { b.fillStyle = '#ffffff'; b.fillRect(Math.round(p.x), Math.round(p.y), p.tam, p.tam); }
+    else if (p.tipo === 'hojas') { b.fillStyle = p.color; const a = Math.sin(p.t / 8 + p.fase); b.fillRect(Math.round(p.x), Math.round(p.y), a > 0 ? 3 : 2, a > 0 ? 2 : 3); }
+    else if (p.tipo === 'polvo') { b.fillStyle = 'rgba(230,200,150,0.5)'; b.fillRect(Math.round(p.x), Math.round(p.y), 3, 1); }
+    else if (p.tipo === 'luciernagas') { const br = 0.5 + 0.5 * Math.sin(p.t / 9 + p.fase); b.globalAlpha *= br; b.fillStyle = '#f8f080'; b.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); b.globalAlpha *= 0.35; b.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); }
+    else if (p.tipo === 'brasas') { b.fillStyle = p.t % 20 < 10 ? '#ffb030' : '#ff6020'; b.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+    else if (p.tipo === 'mariposas') { const ab = (p.t >> 3) % 2; b.fillStyle = p.color; b.fillRect(Math.round(p.x) - (ab ? 2 : 1), Math.round(p.y), ab ? 2 : 1, 2); b.fillRect(Math.round(p.x) + 1, Math.round(p.y), ab ? 2 : 1, 2); b.fillStyle = '#303030'; b.fillRect(Math.round(p.x), Math.round(p.y), 1, 2); }
+  }
+  b.globalAlpha = 1;
+}
+
+// --- Cosas que pasan al caminar ---
+function pasoFXMundo(m) {
+  // las baldosas sacudidas se van calmando
+  const n = Math.max(1, Math.min(4, tick - FXM.ult)); FXM.ult = tick;
+  for (const k of Object.keys(FXM.sacude)) { FXM.sacude[k] -= n; if (FXM.sacude[k] <= 0) delete FXM.sacude[k]; }
+  for (let i = 0; i < n; i++) for (const p of FXM.parts) { p.t++; p.vx += p.ax; p.vy += p.ay; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.tam += p.crece; }
+  FXM.parts = FXM.parts.filter(p => p.t < p.vida && p.tam > 0);
+  if (!S.moviendo) { FXM.ultClave = null; return; }
+  const tx = S.x + DX[S.dir], ty = S.y + DY[S.dir], clave = S.mapa + ':' + tx + ',' + ty;
+  if (clave === FXM.ultClave) return;
+  FXM.ultClave = clave;
+  const ch = m.grilla[ty] && m.grilla[ty][tx];
+  if (ch === ',' || ch === 'u') { // pasto alto: se sacude y saltan hojitas
+    FXM.sacude[tx + ',' + ty] = 16;
+    for (let i = 0; i < 5; i++) FXM.parts.push({ x: tx * T + rnd(3, 13), y: ty * T + rnd(6, 12), vx: rnd(-0.8, 0.8), vy: rnd(-1.6, -0.8), ax: 0, ay: 0.12, vida: 18, t: 0, tam: 1.3, crece: 0, rot: rnd(0, 6), vr: rnd(-0.3, 0.3), alfa: 1, forma: 'hoja', color: ch === 'u' ? '#c8b060' : elegirDe(['#58a848', '#88d070', '#3a8038']) });
+  } else if ((S.bici || held.b) && !enAgua(m)) { // corriendo o en bici: polvito en los pies
+    FXM.parts.push({ x: S.x * T + 8, y: S.y * T + 14, vx: -DX[S.dir] * 0.4, vy: -0.2, ax: 0, ay: 0, vida: 14, t: 0, tam: 1.6, crece: 0.12, rot: 0, vr: 0, alfa: 0.6, forma: 'polvo', color: ch === '-' || ch === 'w' ? '#e8d8a8' : '#f0f0e0' });
+  }
+  if (ch === 'N' || ch === 'Z') FXM.parts.push({ x: tx * T + 8, y: ty * T + 13, vx: 0, vy: -0.3, ax: 0, ay: 0, vida: 12, t: 0, tam: 1.2, crece: 0.1, rot: 0, vr: 0, alfa: 0.8, forma: 'polvo', color: '#ffffff' });
+}
+function sueloAnimado(m, x0, y0, x1, y1, cx, cy) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const ch = m.grilla[y][x];
+    if (ch === '~') { // brillitos en el agua
+      const h = (x * 73 + y * 151) % 97, fase = (tick + h * 7) % 120;
+      if (fase < 14) {
+        const px = x * T - cx + (h % 12) + 2, py = y * T - cy + ((h >> 2) % 10) + 3, s = fase < 7 ? fase >> 1 : (14 - fase) >> 1;
+        b.fillStyle = '#ffffff'; b.fillRect(px - s, py, s * 2 + 1, 1); b.fillRect(px, py - s, 1, s * 2 + 1);
+      }
+    } else if (ch === 'L') { // lava: brilla y burbujea
+      b.globalAlpha = 0.12 + 0.1 * Math.sin(tick / 12 + x + y);
+      b.fillStyle = '#fff060'; b.fillRect(x * T - cx, y * T - cy, 16, 16);
+      b.globalAlpha = 1;
+      const h = (x * 31 + y * 17) % 50, f = (tick + h * 5) % 70;
+      if (f < 20) { b.fillStyle = f < 14 ? '#ffd040' : '#ff8020'; const r = f < 14 ? 1 + (f >> 2) : 1; b.fillRect(x * T - cx + 3 + (h % 9), y * T - cy + 10 - (f >> 1), r, r); }
+    }
+  }
+}
+function sombraPj(x, y, ancho = 5) {
+  b.fillStyle = 'rgba(20,30,20,0.25)';
+  b.beginPath(); b.ellipse(Math.round(x) + 8, Math.round(y) + 15, ancho, 2, 0, 0, Math.PI * 2); b.fill();
+}
+// Los vecinos miran para los costados cuando Felipe está lejos (solo el dibujo, no cambia nada del juego)
+function dirVisualNPC(n) {
+  if (Math.abs(n.x - S.x) + Math.abs(n.y - S.y) <= 3) return n.dir;
+  const h = (n.x * 13 + n.y * 7) % 23, ciclo = (tick + h * 37) % 420;
+  if (ciclo < 300) return n.dir;
+  return [n.dir, 2, 3, 0][((tick + h * 37) / 420 | 0) % 4];
+}
+function dibujarFXMundo(m, cx, cy) {
+  b.save(); b.translate(-cx, -cy);
+  for (const p of FXM.parts) dibujarParticula(p);
+  b.restore();
+  ambiente(m, cx, cy);
+}
+// La caja de diálogo sube deslizándose (solo cuando aparece, no en cada renglón)
+let _dlgAntes = false, _dlgSube = 0;
+function desplazamientoDialogo() {
+  const hay = !!ui.dialogo;
+  if (hay && !_dlgAntes && S.escena !== 'batalla') _dlgSube = 6;
+  _dlgAntes = hay;
+  if (_dlgSube > 0) { _dlgSube--; return (_dlgSube + 1) * 7; }
+  return 0;
+}
