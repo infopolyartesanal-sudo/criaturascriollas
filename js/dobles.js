@@ -29,22 +29,7 @@ function posMulti(lado, i, n) {
   return { x: 4 + c * 38 + f * 14, y: 46 + f * 28, s: 40 };
 }
 
-function dibujarMulti() {
-  for (const lado of ['r', 'y']) {
-    const L = bt.L[lado], n = L.length;
-    b.save(); b.beginPath(); b.rect(0, 0, W, lado === 'r' ? 66 : 112); b.clip();
-    L.forEach((m, i) => {
-      if (!m || m._oculto) return;
-      if (m._parp > 0 && (m._parp-- >> 1) % 2) return;
-      const p = posMulti(lado, i, n);
-      const dx = (m === bt.yo ? bt.yDX : m === bt.rival ? bt.rDX : 0) + (m._dx || 0), dy = m._dy || 0;
-      const r = respiro(i * 1.3 + (lado === 'y' ? 2.2 : 0)) * p.s / 64;
-      const sp = spriteDe(m, lado === 'y');
-      b.drawImage(m._blanco > 0 ? silueta(sp) : sp, p.x + dx - r / 2, p.y + dy - r, p.s + r, p.s + r);
-    });
-    b.restore();
-  }
-}
+// dibujarMulti(): ver js/animacion.js
 
 // Cajitas de vida
 function cajaMini(m, x, y, w, mio, marcada) {
@@ -71,15 +56,16 @@ function cajasMulti() {
     Y.forEach((m, i) => {
       if (!m || m._oculto) return;
       const p = posMulti('y', i, Y.length), ps = m._psv === undefined ? m.ps : m._psv;
-      barra(p.x + 6, Math.min(p.y + p.s - 1, 108), p.s - 12, ps / m.psMax, colorPS(ps / m.psMax));
-      if (bt.eligiendo === m) flechaAbajo(p.x + p.s / 2 - 3, p.y - 2, '#f08030');
+      const q = camPunto(p.x + 6, Math.min(p.y + p.s - 1, 108)), q2 = camPunto(p.x + p.s / 2 - 3, p.y - 2);
+      barra(q.x, Math.min(q.y, 108), (p.s - 12) * FX.cam.z, ps / m.psMax, colorPS(ps / m.psMax));
+      if (bt.eligiendo === m) flechaAbajo(q2.x, q2.y, '#f08030');
     });
     const sel = bt.eligiendo && !bt.eligiendo._oculto ? bt.eligiendo : null;
     if (sel) cajaMini(sel, 126, 82, 110, true, true);
   }
   if (bt.apuntar && (tick >> 3) % 2 === 0) { // flecha que señala a quién le vas a pegar
-    const n = bt.L[bt.apuntar.lado].length, p = posMulti(bt.apuntar.lado, bt.apuntar.i, n);
-    flechaAbajo(p.x + p.s / 2 - 3, Math.max(1, p.y + 4), '#e03030');
+    const n = bt.L[bt.apuntar.lado].length, p = posMulti(bt.apuntar.lado, bt.apuntar.i, n), q = camPunto(p.x + p.s / 2 - 3, p.y + 4);
+    flechaAbajo(q.x, Math.max(1, q.y), '#e03030');
   }
 }
 
@@ -183,8 +169,7 @@ async function entrarMulti(lado, i, m, texto) {
   m.et = { atk: 0, def: 0, vel: 0 };
   m._psv = m.ps; m._oculto = false; m._dy = 0; m._caido = false;
   bt.L[lado][i] = m;
-  if (lado === 'r') { m._blanco = 8; for (let k = 0; k < 8; k++) { m._blanco = 8 - k; await esperar(2); } m._blanco = 0; }
-  else { m._dx = -80; for (let k = 0; k < 12; k++) { m._dx = -80 * (1 - (k + 1) / 12); await esperar(1); } m._dx = 0; }
+  await animSalida(m, lado === 'y');
   if (texto) await decir(texto, { auto: 45 });
 }
 async function alEntrarMulti(m) {
@@ -337,8 +322,8 @@ async function batallaMulti(op) {
       if (a.t === 'cambio') {
         const i = bt.L.y.indexOf(a.m), nueva = S.equipo[a.idx];
         await decir(`¡Volvé, ${nombreDe(a.m)}!`, { auto: 40 });
-        for (let k = 0; k < 10; k++) { a.m._dx = -9 * (k + 1); await esperar(1); }
-        a.m._dx = 0; delete a.m.et;
+        await animRetiro(a.m);
+        delete a.m.et;
         await entrarMulti('y', i, nueva, `¡Adelante, ${nombreDe(nueva)}!`);
         await alEntrarMulti(nueva);
       } else if (a.t === 'obj') {

@@ -1267,7 +1267,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN DOBLES Y SALAS DE 8 · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN ANIMACIONES NUEVAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1369,10 +1369,7 @@ function nombreBatalla(m) {
   return nombreDe(m) + (bt.tipo === 'salvaje' ? ' salvaje' : ' enemigo');
 }
 
-async function transicionBatalla() {
-  for (let i = 0; i < 3; i++) { ui.flash = 1; await esperar(4); ui.flash = 0; await esperar(4); }
-  await fundido(1, 14);
-}
+// transicionBatalla(): ver js/animacion.js (barras negras que se cruzan)
 
 async function batalla(op) {
   // Combates DOBLES, cooperativos y la pelea de TODO el equipo contra REGIOHM: ver js/dobles.js
@@ -1513,24 +1510,23 @@ async function batalla(op) {
 
 async function sacarRival(m) {
   bt.rival = m; m.et = { atk: 0, def: 0, vel: 0 }; bt.ps.r = m.ps;
-  bt.rivalVis = true; bt.rDX = 0; bt.rDY = 0; bt.blanco.r = 8;
-  for (let i = 0; i < 8; i++) { bt.blanco.r = 8 - i; await esperar(2); }
-  bt.blanco.r = 0;
+  bt.rivalVis = true; bt.rDX = 0; bt.rDY = 0; bt.blanco.r = 0;
+  await animSalida(m, false); // sale de la boleadora con un destello
   await decir(`¡${bt.ent.nombre} sacó a ${nombreDe(m)}!`, { auto: 50 });
   await alEntrar(m);
 }
 async function sacarPropio(m) {
   bt.yo = m; m.et = { atk: 0, def: 0, vel: 0 }; bt.ps.y = m.ps;
   bt.idxMov = 0;
-  bt.yoVis = true; bt.yDX = -90; bt.yDY = 0;
-  for (let i = 0; i < 14; i++) { bt.yDX = -90 * (1 - (i + 1) / 14); await esperar(1); }
+  bt.yoVis = true; bt.yDX = 0; bt.yDY = 0;
+  await animSalida(m, true); // Felipe tira la boleadora
   await decir(`¡Adelante, ${nombreDe(m)}!`, { auto: 40 });
   await alEntrar(m);
   // La primera criatura rival entra antes que la nuestra: su habilidad se activa ahora
   if (bt.rival && !bt.rival.et.entro) await alEntrar(bt.rival);
 }
 async function retirarPropio() {
-  for (let i = 0; i < 10; i++) { bt.yDX = -9 * (i + 1); await esperar(1); }
+  await animRetiro(bt.yo);
   bt.yoVis = false;
 }
 async function debilitar(lado) {
@@ -1680,15 +1676,9 @@ async function ejecutarMov(at, de, slot, quien) {
   if (M.pot && M.tipo === 'NORMAL' && tieneEf(habDe(at), 'refrigeracion')) M = Object.assign({}, M, { tipo: 'HIELO', pot: Math.round(M.pot * 1.2), _refri: true });
   if (slot.id !== 'forcejeo') slot.pp--;
   await decir(`¡${nombreBatalla(at)} usó ${M.nombre.toUpperCase()}!`, { auto: 34 });
-  const dir = quien === 'yo' ? 1 : -1;
-  for (let i = 0; i < 6; i++) {
-    const v = [3, 6, 9, 9, 5, 2][i] * dir;
-    if (quien === 'yo') bt.yDX = v; else bt.rDX = v;
-    await esperar(1);
-  }
-  bt.yDX = 0; bt.rDX = 0;
-  if (!(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= M.prec) { await decir('¡Pero falló!', { auto: 40 }); return; }
+  if (!(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= M.prec) { await animFalla(at, de); await decir('¡Pero falló!', { auto: 40 }); return; }
   if (M._refri) { await anunciarHab(at); await decir('¡El ataque se volvió de HIELO!', { auto: 40 }); }
+  if (!M.clima && !M.campo) await animarAtaque(at, de, M, slot.id); // efecto del ataque según su tipo (js/animacion.js)
   if (M.clima || M.campo) { // movimientos de CLIMA y de CAMPO
     if (M.clima) await ponerClima(M.clima); else await ponerCampo(M.campo);
     return;
@@ -1843,6 +1833,7 @@ async function cambiarEtapa(m, stat, n, callado) {
   const nuevo = Math.max(-6, Math.min(6, (m.et[stat] || 0) + n));
   if (nuevo === (m.et[stat] || 0)) return;
   m.et[stat] = nuevo;
+  await animarEtapa(m, n);
   await decir(`¡${n > 0 ? 'Subió' : 'Bajó'}${Math.abs(n) > 1 ? ' mucho' : ''} ${stat === 'atk' ? 'el' : 'la'} ${nombres[stat]} de ${nombreBatalla(m)}!`, { auto: 45 });
 }
 async function alEntrar(m) {
@@ -2159,52 +2150,7 @@ function elipse(ctx, x, y, rx, ry, c1, c2) {
 }
 // Animación de "respirar" en la batalla (0 a 2 píxeles)
 function respiro(fase) { return Math.round((Math.sin(tick / 14 + fase) + 1)); }
-function dibujarBatalla() {
-  const g = b.createLinearGradient(0, 0, 0, 112);
-  if (bt.sol > 0) { g.addColorStop(0, '#ffd890'); g.addColorStop(1, '#f0d890'); }
-  else if (bt.lluvia > 0) { g.addColorStop(0, '#a8b8c8'); g.addColorStop(1, '#b8d0d8'); }
-  else if (bt.nieve > 0) { g.addColorStop(0, '#e8f0f8'); g.addColorStop(1, '#d0e4f0'); }
-  else { g.addColorStop(0, '#f8f0c8'); g.addColorStop(1, '#d8f0b0'); }
-  b.fillStyle = g; b.fillRect(0, 0, W, H);
-  const pc = PISO_CAMPO[bt.campo ? bt.campo.tipo : ''] || PISO_CAMPO[''];
-  if (bt.campo && bt.campo.tipo === 'montana') { // cerros atrás
-    b.fillStyle = '#a89888'; b.beginPath(); b.moveTo(0, 60); b.lineTo(30, 30); b.lineTo(64, 52); b.lineTo(104, 22); b.lineTo(150, 50); b.lineTo(196, 26); b.lineTo(240, 54); b.lineTo(240, 60); b.fill();
-    b.fillStyle = '#f0f0f8'; [[30, 30], [104, 22], [196, 26]].forEach(([x, y]) => { b.beginPath(); b.moveTo(x - 7, y + 7); b.lineTo(x, y); b.lineTo(x + 7, y + 7); b.fill(); });
-  }
-  b.fillStyle = pc[0]; b.fillRect(0, 60, W, 52);
-  if (bt.campo && bt.campo.tipo === 'humedal') { b.fillStyle = '#78b8c8'; for (let i = 0; i < 6; i++) b.fillRect((i * 47 + 9) % W, 70 + (i * 13) % 36, 22, 3); }
-  if (bt.campo && bt.campo.tipo === 'pampa') { b.fillStyle = '#a8a040'; for (let i = 0; i < 24; i++) b.fillRect((i * 37) % W, 62 + (i * 17) % 46, 1, 4); }
-  elipse(b, 176, 64, 48, 11, pc[1], pc[2]);
-  elipse(b, 64, 112, 60, 13, pc[1], pc[2]);
-  if (bt.lluvia > 0) { b.fillStyle = 'rgba(70,100,170,0.55)'; for (let i = 0; i < 40; i++) { const x = (i * 53 + tick * 3) % W, y = (i * 29 + tick * 6) % 112; b.fillRect(x, y, 1, 5); } }
-  if (bt.nieve > 0) { b.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) { const x = (i * 41 + Math.round(Math.sin((tick + i * 20) / 18) * 4)) % W, y = (i * 23 + tick) % 112; b.fillRect(x, y, 2, 2); } }
-  if (bt.entVis && bt.ent) b.drawImage(spriteChar(bt.ent.pal, 0, 0), 152 + (bt.entDX || 0), 8, 48, 48);
-  if (bt.multi) dibujarMulti();
-  if (!bt.multi && bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
-    const sp = spriteDe(bt.rival);
-    b.save(); b.beginPath(); b.rect(0, 0, W, 66); b.clip();
-    const rr = respiro(0); // respiran: se estiran un poquito para arriba y vuelven
-    b.drawImage(bt.blanco.r > 0 ? silueta(sp) : sp, 144 + bt.rDX - rr / 2, 2 + bt.rDY - rr, 64 + rr, 64 + rr);
-    b.restore();
-  }
-  if (bt.todos && bt.yoVis) { // el resto del equipo, chiquito, peleando al lado
-    S.equipo.filter(m => m !== bt.yo).forEach((m, i) => {
-      b.globalAlpha = m.ps > 0 ? 1 : 0.3;
-      b.drawImage(spriteDe(m), 4 + i * 17, 33, 16, 16);
-      b.globalAlpha = 1;
-    });
-  }
-  if (!bt.multi && bt.yo && bt.yoVis && !(bt.parp.y > 0 && (bt.parp.y-- >> 1) % 2)) {
-    b.save(); b.beginPath(); b.rect(0, 0, W, 112); b.clip();
-    const ry = respiro(2.2);
-    b.drawImage(spriteDe(bt.yo, true), 30 + bt.yDX - ry / 2, 50 + bt.yDY - ry, 64 + ry, 64 + ry);
-    b.restore();
-  }
-  if (bt.bola) {
-    b.save(); b.translate(bt.bola.x, bt.bola.y); b.rotate(bt.bola.ang);
-    b.drawImage(spriteBoleadora(), -8, -8); b.restore();
-  }
-}
+// dibujarBatalla(): ver js/animacion.js (cámara, criaturas animadas y efectos)
 function cajaInfo(m, x, y, w, h, mio) {
   caja(x, y, w, h, 'info');
   const nv = 'Nv' + m.nivel, nom = nombreDe(m);
@@ -2315,6 +2261,7 @@ function dibujar() {
   if (ui.tienda) dibujarTienda();
   dibujarDialogo();
   dibujarMenu();
+  if (ui.barras) dibujarBarras();
   if (ui.destello > 0) { sc.fillStyle = `rgba(255,255,255,${ui.destello})`; sc.fillRect(0, 0, W, H); }
   if (ui.fundido > 0) { sc.fillStyle = `rgba(0,0,0,${ui.fundido})`; sc.fillRect(0, 0, W, H); }
 }
