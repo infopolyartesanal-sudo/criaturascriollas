@@ -77,7 +77,7 @@ function tw(desde, hasta, t0, d) { return { desde, hasta, t0, d }; }
 function valTw(T, ahora) { if (!T) return null; const k = T.d <= 0 ? 1 : suave((ahora - T.t0) / T.d); return T.desde + (T.hasta - T.desde) * k; }
 
 function cabezaDe(a) {
-  if (a.tipo === 'p') { const P = PERS[a.ref]; return { x: a.x + (a.flip ? -4 : 4) * a.s, y: a.y - a.s * (P.adulto ? 345 : 268) }; }
+  if (a.tipo === 'p') { const P = PERS[a.ref]; return { x: a.x + (a.flip ? -3 : 3) * a.s, y: a.y + a.s * cabezaY(P) }; }
   const sc = [1, 1.3, 1.75][ESPECIES_SERIE[a.ref].e] || 1;
   return { x: a.x + (a.flip ? -30 : 30) * a.s * sc, y: a.y - a.s * sc * 78 };
 }
@@ -108,7 +108,8 @@ function ejecutar(o, rapido) {
       const a = E.actores[o.id]; if (!a) break;
       const fin = a.tw ? { x: a.tw.x.hasta, y: a.tw.y.hasta } : a;
       const cab = cabezaDe({ ...a, x: fin.x, y: fin.y });
-      const z = o.z || 2.3, dest = { x: cab.x + (o.dx || 0), y: cab.y + 70 * Math.min(1.3, a.s) / (z / 2.3) + (o.dy || 0), z };
+      const esP = a.tipo === 'p', z = (o.z || 2.3) * (esP ? 1.25 : 1);
+      const dest = { x: cab.x + (o.dx || 0), y: cab.y + (esP ? 52 * a.s * (2.9 / z) : 70 * Math.min(1.3, a.s) / (z / 2.3)) + (o.dy || 0), z };
       ejecutar({ k: 'cam', ...dest, d: o.d || 0 }, rapido); break;
     }
     case 'dice': {
@@ -593,8 +594,8 @@ function dibujarPlano(P, lt, dur, L) {
     lineasVelocidad(c, W, H, E.ta, 'rgba(255,255,255,0.35)', true);
     if (P.pose) {
       const Pp = PERS[P.pose];
-      const s = 2.3 + k * 0.25;
-      persona(c, Pp, { x: W / 2 - 40, y: H + 260 + (1 - k) * 40, s, pose: 'puno', expr: 'decidido', tiempo: E.ta, boca: L.estilo === 'coro' ? 0.6 + 0.4 * Math.sin(E.ta * 10) : 0 });
+      const s = 2.2 + k * 0.2;
+      persona(c, Pp, { x: W / 2 - 40, y: 330 - cabezaY(Pp) * s + (1 - k) * 30, s, pose: 'puno', expr: 'decidido', tiempo: E.ta, boca: L.estilo === 'coro' ? 0.6 + 0.4 * Math.sin(E.ta * 10) : 0 });
       textoGrande(Pp.nombre.toUpperCase(), 230, 140, 90, '#ffffff', '#1a0a2a', 12);
     }
     if (P.equipo) {

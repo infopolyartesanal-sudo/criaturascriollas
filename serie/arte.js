@@ -1,6 +1,7 @@
 'use strict';
 // ===== Dibujos estilo anime (vectoriales, con contorno y sombra de celda) =====
-const OL = '#1e1628';
+const OL = '#241a26';
+const LW = 0.65; // grosor de línea (estilo serie: línea fina)
 const TAU = Math.PI * 2;
 
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -9,7 +10,7 @@ function oscuro(h, f = 0.78) { const [r, g, b] = hexRgb(h); return rgbHex(r * f,
 function claro(h, f = 0.35) { const [r, g, b] = hexRgb(h); return rgbHex(r + (255 - r) * f, g + (255 - g) * f, b + (255 - b) * f); }
 function mezcla(a, b, f) { const x = hexRgb(a), y = hexRgb(b); return rgbHex(x[0] + (y[0] - x[0]) * f, x[1] + (y[1] - x[1]) * f, x[2] + (y[2] - x[2]) * f); }
 
-function trazo(c, w = 4) { c.lineWidth = w; c.strokeStyle = OL; c.lineJoin = 'round'; c.lineCap = 'round'; }
+function trazo(c, w = 4) { c.lineWidth = w * LW; c.strokeStyle = OL; c.lineJoin = 'round'; c.lineCap = 'round'; }
 // relleno con sombra de celda (sombra abajo a la derecha) y contorno
 function cel(c, path, col, dx = 7, dy = 6, w = 4, sombra = 0.78) {
   c.beginPath(); path(c); c.fillStyle = oscuro(col, sombra); c.fill();
@@ -25,7 +26,7 @@ function miembro(c, pts, ancho, color, borde = 7) {
   c.lineCap = 'round'; c.lineJoin = 'round';
   c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
-  c.strokeStyle = OL; c.lineWidth = ancho + borde; c.stroke();
+  c.strokeStyle = OL; c.lineWidth = ancho + borde * LW; c.stroke();
   c.strokeStyle = color; c.lineWidth = ancho; c.stroke();
 }
 function sombraPiso(c, x, y, rx, ry = rx * 0.22) { c.fillStyle = 'rgba(20,10,30,0.22)'; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill(); }

@@ -276,7 +276,7 @@ const CAP1 = (() => {
   SFX('boleadora');
   ESC('vacia');
   FX('flash', { v: 0.8 });
-  A('ramoa', 540, 528, 0.75, { z: 3 }); A('flamartija', 640, 528, 0.62, { z: 3, oculto: true }); A('ajolodo', 740, 528, 0.62, { z: 3, flip: true });
+  A('ramoa', 540, 528, 0.75, { z: 3 }); A('flamartija', 640, 528, 0.62, { z: 3, oculto: true }); A('ajolodo', 775, 528, 0.62, { z: 3, flip: true });
   FX('brillo', { x: 540, y: 470 }); FX('brillo', { x: 740, y: 470 });
   ESP(1.2);
   GR('ramoa', '¡Ramo-ramo!');
@@ -323,14 +323,14 @@ const CAP1 = (() => {
   ESP(0.8);
   D('felipe', 'Hola, Flamartija. No tengas miedo. ¿Sabés una cosa? Yo también tengo miedo a veces.', 'feliz');
   D('felipe', 'Esta mañana me caí de la cama y llegué tarde. Pero acá estoy.', 'risa');
-  M('flamartija', 625, 528, 1.0);
+  M('flamartija', 630, 528, 1.0);
   ESP(1.0);
   GR('flamartija', '¿Flama...?');
   ESP(0.6);
   SFX('estornudo');
   AT('flamartija', 'felipe', 'chispa', null, { d: 1.2 });
   ESP(1.2);
-  FX('humo', { x: 420, y: 370, n: 14 });
+  FX('humo', { x: 420, y: 300, n: 14 });
   S('felipe', { expr: 'sorpresa' });
   ESP(1.2);
   DC('tomi', '¡JAJAJAJA! ¡Te quemó la gorra!', 'risa');
@@ -348,7 +348,7 @@ const CAP1 = (() => {
   ANCHO();
   RAYOS(2, 'rgba(255,170,60,0.35)');
   DC('felipe', '¡Profe! ¡Ya sé! ¡Elijo a Flamartija!', 'decidido');
-  M('flamartija', 395, 372, 0.6, { salto: 80, z: 6 });
+  M('flamartija', 395, 306, 0.6, { salto: 80, z: 6 });
   ESP(0.7);
   GR('flamartija', '¡FLAMA-FLAMA!');
   RAYOS(0);
