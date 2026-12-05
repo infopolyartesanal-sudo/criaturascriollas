@@ -215,9 +215,9 @@ function cabezaXY(c, P, o, R, t) {
   cel(c, elip(-R * 0.98, R * 0.28, R * 0.16, R * 0.25), P.piel, 2, 1, 2.4);
   // cara (perfil de 3/4, mentón en punta)
   const cara = (c2) => {
-    c2.moveTo(-R * 1.0, -R * 0.35); c2.lineTo(-R * 0.98, R * 0.35);
-    c2.quadraticCurveTo(-R * 0.88, R * 0.88, -R * 0.2, R * 1.22); c2.quadraticCurveTo(R * 0.12, R * 1.36, R * 0.36, R * 1.16);
-    c2.quadraticCurveTo(R * 0.92, R * 0.82, R * 0.98, R * 0.3); c2.lineTo(R * 1.0, -R * 0.35);
+    c2.moveTo(-R * 1.0, -R * 0.35); c2.lineTo(-R * 0.97, R * 0.42); c2.lineTo(-R * 0.66, R * 1.0);
+    c2.quadraticCurveTo(-R * 0.12, R * 1.3, R * 0.2, R * 1.38); c2.quadraticCurveTo(R * 0.42, R * 1.22, R * 0.72, R * 0.98);
+    c2.lineTo(R * 0.97, R * 0.42); c2.lineTo(R * 1.0, -R * 0.35);
     c2.bezierCurveTo(R * 1.0, -R * 1.15, -R * 1.0, -R * 1.15, -R * 1.0, -R * 0.35);
   };
   cel(c, cara, P.piel, -5, 2, 2.6, 0.9);
@@ -231,7 +231,7 @@ function cabezaXY(c, P, o, R, t) {
   // ojos
   let est = pest ? 'cerrado' : ({ feliz: 'feliz', risa: 'feliz', sorpresa: 'sorpresa', decidido: 'decidido', enojado: 'enojado', llanto: 'llanto', dormido: 'cerrado' }[expr] || 'normal');
   if (expr === 'feliz' && (o.boca || 0) < 0.05 && !pest) est = 'normal';
-  const ey = R * 0.3, erx = R * (P.adulto ? 0.23 : 0.27), ery = R * (P.adulto ? 0.29 : 0.36);
+  const ey = R * 0.32, erx = R * (P.adulto ? 0.23 : 0.27), ery = R * (P.adulto ? 0.27 : 0.32);
   ojoXY(c, -R * 0.4 + sx, ey, erx * 0.92, ery * 0.95, P.ojos, est, o.mirar, -1, P.piel);
   ojoXY(c, R * 0.42 + sx, ey, erx, ery, P.ojos, est, o.mirar, 1, P.piel);
   // nariz y boca
