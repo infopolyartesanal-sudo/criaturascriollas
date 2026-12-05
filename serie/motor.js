@@ -245,7 +245,6 @@ function ataque(o) {
   if (!A || !B) return;
   const t0 = R.reloj;
   E.efectos.push({ tipo: 'ataque', sub: o.tipo, de: o.de, a: o.a, t0, dur: o.d || 2.6, fuerte: o.fuerte });
-  if (o.nombre) E.banner = { txt: o.nombre, col: o.col || '#ffcf3a', t0 };
   const golpe = (o.d || 2.6) * 0.55;
   const s = { chispa: 'fuego', llamarada: 'fuego', burbujas: 'burbujas', chorro: 'agua', vapor: 'vapor', aranazo: 'whoosh', pique: 'whoosh', coletazo: 'whoosh' }[o.tipo] || 'whoosh';
   AUDIO.sfx(s);
