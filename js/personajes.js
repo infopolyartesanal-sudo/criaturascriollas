@@ -220,7 +220,7 @@ function spritePX(pal, dir, frame) {
 // Píxeles de pantalla por píxel del dibujo: número entero para que todos los píxeles midan igual
 function escalaPX(ancho) { return Math.max(1, Math.round((ESC * ancho) / PX_W)) / ESC; }
 // Reemplaza a pintarPJ: ahora todos los personajes son de pixel-art
-function pintarPJ(g, pal, dir, frame, x, y, ancho = 22) {
+function pintarPJgrande(g, pal, dir, frame, x, y, ancho = 22) {
   const img = spritePX(pal, dir, frame);
   const s = g === sc ? escalaPX(ancho) : ancho / PX_W;
   const w = PX_W * s, h = PX_H * s;
@@ -228,5 +228,80 @@ function pintarPJ(g, pal, dir, frame, x, y, ancho = 22) {
   g.imageSmoothingEnabled = false;
   const r = v => (g === sc ? Math.round(v * ESC) / ESC : Math.round(v));
   g.drawImage(img, r(x - w / 2), r(y - PX_PIES * s), w, h);
+  g.imageSmoothingEnabled = suave;
+}
+
+// ===== Otra vez los personajes de SIEMPRE (pedido de Felipe, 05/12/2026: "así poné los personajes",
+// con una captura del juego como era al principio). Son los de 16x16 originales; lo único que cambia
+// es que ahora los pies quedan apoyados justo sobre la sombra (antes quedaban 3 píxeles arriba y
+// parecía que flotaban).
+function spriteChar16(pal, dir, frame) {
+  const clave = pal.id + '_' + dir + '_' + frame + '_16';
+  if (_cacheChar[clave]) return _cacheChar[clave];
+  if (dir === 3) {
+    const c = espejar(spriteChar16(pal, 2, frame));
+    _cacheChar[clave] = c;
+    return c;
+  }
+  const P = [];
+  const OJO = '#202020';
+  if (dir === 0 || dir === 1) {
+    if (pal.peloLargo) P.push(['r', 3.5, 4, 9, dir === 1 ? 7 : 6, pal.pelo]);
+    P.push(['r', 4, 9, 8, pal.guardapolvo ? 5 : 4, pal.remera]);
+    if (pal.raya) P.push(['r', 6, 9, 1, 4, pal.raya, 'c'], ['r', 9, 9, 1, 4, pal.raya, 'c']);
+    P.push(['r', 3, 9, 1, 3, pal.piel], ['r', 12, 9, 1, 3, pal.piel]);
+    if (frame === 0) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
+    else if (frame === 1) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 1, pal.pant]);
+    else P.push(['r', 5, 13, 2, 1, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
+    P.push(['e', 8, 5.5, 4, 4, pal.piel]);
+    if (dir === 1) P.push(['e', 8, 5, 4.3, 4.2, pal.pelo]);
+    if (pal.gorra) {
+      P.push(['e', 8, 3.2, 4.5, 2.6, pal.gorra]);
+      if (dir === 0) P.push(['r', 4, 4.5, 8, 1, tono(pal.gorra, 0.72)], ['r', 4, 5.5, 1, 1.5, pal.pelo], ['r', 11, 5.5, 1, 1.5, pal.pelo]);
+    } else if (pal.boina) {
+      P.push(['e', 8, 2.8, 4.7, 2.2, pal.boina]);
+      if (dir === 0) P.push(['r', 4, 4, 1, 2, pal.pelo], ['r', 11, 4, 1, 2, pal.pelo]);
+    } else if (pal.sombrero) {
+      P.push(['r', 2, 3.5, 12, 1.2, pal.sombrero], ['e', 8, 2.6, 3.6, 2, pal.sombrero]);
+    } else if (dir === 0) {
+      P.push(['e', 8, 3.5, 4.4, 2.6, pal.pelo]);
+    }
+    if (dir === 0) {
+      P.push(['r', 6, 6, 1, 2, OJO], ['r', 9, 6, 1, 2, OJO]);
+      if (pal.barba) P.push(['r', 5, 8, 6, 1.5, pal.barba]);
+    }
+  } else {
+    if (pal.peloLargo) P.push(['r', 8, 4, 4.5, 6, pal.pelo]);
+    P.push(['r', 5, 9, 6, pal.guardapolvo ? 5 : 4, pal.remera]);
+    if (pal.raya) P.push(['r', 8, 9, 1, 4, pal.raya, 'c']);
+    if (frame === 0) P.push(['r', 6, 13, 2, 2, pal.pant], ['r', 8, 13, 2, 2, pal.pant]);
+    else if (frame === 1) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
+    else P.push(['r', 6, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 1, pal.pant]);
+    P.push(['r', 7.5, 9.5, 2, 3, pal.piel]);
+    P.push(['e', 8, 5.5, 4, 4, pal.piel]);
+    if (pal.gorra) {
+      P.push(['e', 8.5, 3.2, 4.4, 2.6, pal.gorra], ['r', 3, 4.5, 5, 1, tono(pal.gorra, 0.72)], ['r', 10, 4.5, 2.5, 4, pal.pelo]);
+    } else if (pal.boina) {
+      P.push(['e', 8.5, 2.8, 4.6, 2.2, pal.boina], ['r', 10, 4, 2.5, 3, pal.pelo]);
+    } else if (pal.sombrero) {
+      P.push(['r', 2, 3.5, 12, 1.2, pal.sombrero], ['e', 8, 2.6, 3.6, 2, pal.sombrero], ['r', 10, 4.5, 2.5, 3, pal.pelo]);
+    } else {
+      P.push(['e', 9, 3.5, 4.2, 2.6, pal.pelo], ['r', 10, 4, 2.5, 4, pal.pelo]);
+    }
+    P.push(['r', 5, 6, 1, 2, OJO]);
+    if (pal.barba) P.push(['r', 4, 8, 4, 1.5, pal.barba]);
+  }
+  const c = rasterizar(16, P, { sombra: false });
+  _cacheChar[clave] = c;
+  return c;
+}
+
+
+function pintarPJ(g, pal, dir, frame, x, y, ancho = 16) {
+  const img = spriteChar16(pal, dir, frame), s = ancho / 16;
+  const suave = g.imageSmoothingEnabled;
+  g.imageSmoothingEnabled = false;
+  const r = v => (g === sc ? Math.round(v * ESC) / ESC : Math.round(v));
+  g.drawImage(img, r(x - 8 * s), r(y - 15 * s), 16 * s, 16 * s);
   g.imageSmoothingEnabled = suave;
 }

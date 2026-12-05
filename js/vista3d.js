@@ -15,14 +15,17 @@
 // =====================================================================================
 const V3 = {
   activa: (() => { try { return localStorage.getItem('cc_3d') !== 'no'; } catch (e) { return true; } })(),
-  HOR: 6,        // fila de la pantalla que hace de horizonte "matemático"
-  VP: 102,       // distancia (en filas) del horizonte a los pies de Felipe → Felipe en la fila 108
-  VMIN: 26,      // más lejos que esto no se dibuja piso (ahí empieza el cielo)
+  // Cámara alta, como mirando desde arriba y un poco inclinada (pedido de Felipe: con el cielo y el
+  // horizonte a la vista, el mapa "parecía una isla flotando"). El horizonte quedó MUY por encima de la
+  // pantalla: el piso la llena entera y lo de arriba se ve apenas más chico.
+  HOR: -150,     // fila (imaginaria, fuera de la pantalla) del horizonte
+  VP: 258,       // distancia del horizonte a los pies de Felipe → Felipe en la fila 108
+  VMIN: 150,     // la fila de arriba de la pantalla
   K: 0, F: 0,
   PAD: 30,       // baldosas de margen alrededor del mapa
   cache: null, cacheMapa: null,
 };
-V3.K = (V3.VP * V3.VP) / 0.72;   // la inclinación: el piso se achica a lo alto un 28% donde está Felipe
+V3.K = (V3.VP * V3.VP) / 0.85;   // la inclinación: el piso se achica a lo alto un 15% donde está Felipe
 V3.F = (1.08 * V3.K) / V3.VP;     // y a lo ancho, cerca de Felipe, todo se ve un 8% más grande
 
 function alternar3D() {
@@ -87,7 +90,7 @@ function proyectar(wx, wy, cam) {
   const z = cam.y + V3.K / V3.VP - wy;      // distancia hacia adelante
   if (z <= 1) return null;
   const v = V3.K / z;
-  if (v < V3.VMIN - 4) return null;
+  if (v < V3.VMIN - 60) return null; // un poco más allá del borde de arriba (los árboles altos asoman)
   const s = (V3.F * v) / V3.K;
   return { x: 120 + (wx - cam.x) * s, y: V3.HOR + v, s, v };
 }
@@ -141,7 +144,7 @@ function niebla3D(m, b) {
   const hor = V3.HOR + V3.VMIN, pf = perfilMapa(m);
   const col = m.cueva ? '58,48,56' : pf.tipo === 'nieve' ? '232,240,248' : pf.tipo === 'polvo' ? '240,224,192' : '216,240,255';
   const g = b.createLinearGradient(0, hor, 0, hor + 46);
-  g.addColorStop(0, `rgba(${col},0.95)`); g.addColorStop(0.35, `rgba(${col},0.45)`); g.addColorStop(1, `rgba(${col},0)`);
+  g.addColorStop(0, `rgba(${col},0.3)`); g.addColorStop(1, `rgba(${col},0)`);
   b.fillStyle = g; b.fillRect(0, hor, W, 46);
 }
 
@@ -266,7 +269,7 @@ function dibujarMundo3D(m) {
     if (!nieblaPuesta && q.v > 60) { capa(g => niebla3D(m, g)); nieblaPuesta = true; } // la neblina tapa lo lejano, no lo cercano
     if (q.x < -60 * q.s - (o.ancho || 0) * q.s || q.x > W + 60 * q.s + (o.ancho || 0) * q.s) continue;
     const k = o.pj ? q.s * 1.12 : q.s;
-    const alfa = Math.min(1, Math.max(0, (q.v - V3.VMIN + 2) / 14)) * (tapa(o, q) ? 0.45 : 1);
+    const alfa = (tapa(o, q) ? 0.45 : 1);
     let pasto = null;
     if (o.pj && o.tx !== undefined) {
       const ch = m.grilla[o.ty] && m.grilla[o.ty][o.tx];
