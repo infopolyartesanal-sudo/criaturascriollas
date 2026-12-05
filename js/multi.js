@@ -384,7 +384,7 @@ function dibujarEstadoMP() {
   if (ui._cam || ui._proy) for (const j of Object.values(MP.jugadores)) {
     if (j.mapa !== S.mapa || j.vx === undefined) continue;
     let x, y;
-    if (ui._proy) { const q = ui._proy(j.vx + 8, j.vy + 14); if (!q) continue; x = Math.round(q.x); y = Math.round(q.y - 34 * q.s); }
+    if (ui._proy) { const q = ui._proy(j.vx + 8, j.vy + 14); if (!q) continue; x = Math.round(q.x); y = Math.round(q.y - 30 * q.s); }
     else { x = Math.round(j.vx - ui._cam.x + 8); y = Math.round(j.vy - ui._cam.y - 18); }
     if (x < -20 || x > W + 20 || y < -8 || y > H) continue;
     const w = j.nombre.length * 5 + 6;

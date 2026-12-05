@@ -137,7 +137,7 @@ function dibujarPiso3D(cache, cam) {
   }
   b.imageSmoothingEnabled = false;
 }
-function niebla3D(m) {
+function niebla3D(m, b) {
   const hor = V3.HOR + V3.VMIN, pf = perfilMapa(m);
   const col = m.cueva ? '58,48,56' : pf.tipo === 'nieve' ? '232,240,248' : pf.tipo === 'polvo' ? '240,224,192' : '216,240,255';
   const g = b.createLinearGradient(0, hor, 0, hor + 46);
@@ -158,6 +158,7 @@ function dibujarMundo3D(m) {
   const cam = V3.cam;
   const cache = prepararCache3D(m);
   pasoFXMundo(m);
+  ui._capa = [];
   refrescarCache3D(m, ppx, ppy);
   b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
   dibujarCielo3D(m, cam);
@@ -174,11 +175,11 @@ function dibujarMundo3D(m) {
     for (let x = tx0; x <= tx1; x++) {
       const ch = m.grilla[y][x], alto = PARADAS[ch];
       if (!alto) continue;
-      lista.push({ wy: (y + 1) * T - 0.5, wx: x * T + 8, alto: 16 * alto, dibujar: () => {
+      lista.push({ wy: (y + 1) * T - 0.5, wx: x * T + 8, alto: 16 * alto, dibujar: g => {
         const img = TILES[ch];
-        b.drawImage(img, -8, -16 * alto, 16, 16 * alto);
+        g.drawImage(img, -8, -16 * alto, 16, 16 * alto);
         // un poco de sombra en la mitad de abajo para que se vea redondo
-        b.globalAlpha *= 0.18; b.fillStyle = '#102010'; b.fillRect(-8, -16 * alto * 0.35, 16, 16 * alto * 0.35);
+        g.globalAlpha *= 0.18; g.fillStyle = '#102010'; g.fillRect(-8, -16 * alto * 0.35, 16, 16 * alto * 0.35);
       } });
     }
   }
@@ -187,65 +188,65 @@ function dibujarMundo3D(m) {
     const k = e.tipo + e.w + 'x' + e.h + e.puerta;
     if (!EDIF[k]) EDIF[k] = crearEdificio(e.tipo, e.w, e.h, e.puerta);
     const img = EDIF[k], w = e.w * T, h = e.h * T;
-    lista.push({ wy: (e.y + e.h) * T, wx: e.x * T + w / 2, ancho: w, alto: h * 1.2, dibujar: () => {
-      b.drawImage(img, -w / 2, -h * 1.2, w, h * 1.2);
-      b.globalAlpha *= 0.2; b.fillStyle = '#000000'; b.fillRect(-w / 2 + w * 0.82, -h * 1.2, w * 0.18, h * 1.2); // costado en sombra
+    lista.push({ wy: (e.y + e.h) * T, wx: e.x * T + w / 2, ancho: w, alto: h * 1.2, dibujar: g => {
+      g.drawImage(img, -w / 2, -h * 1.2, w, h * 1.2);
+      g.globalAlpha *= 0.2; g.fillStyle = '#000000'; g.fillRect(-w / 2 + w * 0.82, -h * 1.2, w * 0.18, h * 1.2); // costado en sombra
     } });
   }
   // boleadoras con objetos y las de los iniciales
   for (const it of m.itemsSuelo || []) if (!S.flags['item_' + it.id] && it.x !== undefined)
-    lista.push({ wy: it.y * T + 14, wx: it.x * T + 8, dibujar: () => { sombraLocal(4); b.drawImage(spriteBoleadora(), -8, -15 + (((tick + it.x * 9) >> 5) % 2 ? -1 : 0)); } });
+    lista.push({ wy: it.y * T + 14, wx: it.x * T + 8, dibujar: g => { sombraLocal(g, 4); g.drawImage(spriteBoleadora(), -8, -15 + (((tick + it.x * 9) >> 5) % 2 ? -1 : 0)); } });
   for (const bo of m.boleadoras || []) {
     if (S.flags.inicial === bo.id || S.flags.inicialTomi === bo.id) continue;
-    lista.push({ wy: bo.y * T + 14, wx: bo.x * T + 8, dibujar: () => { sombraLocal(4); b.drawImage(spriteBoleadora(), -8, -15); } });
+    lista.push({ wy: bo.y * T + 14, wx: bo.x * T + 8, dibujar: g => { sombraLocal(g, 4); g.drawImage(spriteBoleadora(), -8, -15); } });
   }
   // barreras de los templos
   if (typeof TEMPLOS !== 'undefined') for (const [k, t] of Object.entries(TEMPLOS)) {
     if (t.ruta !== S.mapa || S.flags['templo_' + k]) continue;
-    for (const [x, y] of t.barrera) lista.push({ wy: (y + 1) * T - 1, wx: x * T + 8, dibujar: () => {
-      b.globalAlpha *= 0.55 + 0.25 * Math.sin(tick / 7 + x); b.fillStyle = BARRERA[k][0]; b.fillRect(-8, -30, 16, 30);
-      b.globalAlpha = 1; b.fillStyle = '#ffffff'; b.fillRect(-8, -30, 16, 1); b.fillStyle = '#404048'; b.fillRect(-8, -32, 2, 32); b.fillRect(6, -32, 2, 32);
+    for (const [x, y] of t.barrera) lista.push({ wy: (y + 1) * T - 1, wx: x * T + 8, dibujar: g => {
+      g.globalAlpha *= 0.55 + 0.25 * Math.sin(tick / 7 + x); g.fillStyle = BARRERA[k][0]; g.fillRect(-8, -30, 16, 30);
+      g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(-8, -30, 16, 1); g.fillStyle = '#404048'; g.fillRect(-8, -32, 2, 32); g.fillRect(6, -32, 2, 32);
     } });
   }
   // vecinos
   for (const n of npcsVisibles()) {
     if (n.criatura) {
-      lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, dibujar: () => {
-        const tam = 40, resp = ((tick >> 4) % 2) ? 1 : 0; sombraLocal(12);
-        b.drawImage(spriteCriatura(n.criatura), -tam / 2, -tam + resp, tam, tam - resp);
+      lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, dibujar: g => {
+        const tam = 40, resp = ((tick >> 4) % 2) ? 1 : 0; sombraLocal(g, 12);
+        g.drawImage(spriteCriatura(n.criatura), -tam / 2, -tam + resp, tam, tam - resp);
       } });
       continue;
     }
-    lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, pj: true, tx: n.x, ty: n.y, dibujar: () => { sombraLocal(5); dibujarPersonaje(n.pal, n.pal ? dirVisualNPC(n) : n.dir, 0, -8, -17); } });
+    lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, pj: true, tx: n.x, ty: n.y, dibujar: g => { sombraLocal(g, 5); pintarPJ(g, n.pal, dirVisualNPC(n), 0, 0, 0); } });
   }
   // Felipe
   let frame = 0;
   if (S.moviendo && !S.bici) frame = S.prog < 12 ? 1 + S.pasoAlt : 0;
-  lista.push({ wy: ppy + 14, wx: ppx + 8, pj: true, yo: true, tx: S.x, ty: S.y, dibujar: () => {
-    if (S.bici) { sombraLocal(7); dibujarBici(S.dir, -8, -14); dibujarPersonaje(PAL.felipe, S.dir, 0, -8, -20); return; }
+  lista.push({ wy: ppy + 14, wx: ppx + 8, pj: true, yo: true, tx: S.x, ty: S.y, dibujar: g => {
+    if (S.bici) { sombraLocal(g, 7); dibujarBici(S.dir, -8, -14, g); pintarPJ(g, PAL.felipe, S.dir, 0, 0, -3); return; }
     if (enAgua(m)) {
       const ola = ((tick >> 3) % 2) ? 1 : 0;
-      b.fillStyle = '#5a3a1a'; b.fillRect(-8, -6 + ola, 16, 7);
-      b.fillStyle = '#9a6a3a'; b.fillRect(-7, -6 + ola, 14, 2); b.fillRect(-7, -3 + ola, 14, 2);
-      b.fillStyle = '#e8f4ff'; b.fillRect(-9, ola, 3, 1); b.fillRect(6, ola, 3, 1);
-      dibujarPersonaje(PAL.felipe, S.dir, 0, -8, -21 + ola);
+      g.fillStyle = '#5a3a1a'; g.fillRect(-8, -6 + ola, 16, 7);
+      g.fillStyle = '#9a6a3a'; g.fillRect(-7, -6 + ola, 14, 2); g.fillRect(-7, -3 + ola, 14, 2);
+      g.fillStyle = '#e8f4ff'; g.fillRect(-9, ola, 3, 1); g.fillRect(6, ola, 3, 1);
+      pintarPJ(g, PAL.felipe, S.dir, 0, 0, -4 + ola);
       return;
     }
-    sombraLocal(5);
-    dibujarPersonaje(PAL.felipe, S.dir, frame, -8, -17);
+    sombraLocal(g, 5);
+    pintarPJ(g, PAL.felipe, S.dir, frame, 0, 0);
   } });
   // los otros jugadores de la sala
-  for (const e of entesMP()) lista.push({ wy: e.y + 14, wx: e.x + 8, pj: true, tx: e.tx, ty: e.ty, dibujar: () => { sombraLocal(5); dibujarPersonaje(e.pal, e.dir, e.f, -8, -17); } });
+  for (const e of entesMP()) lista.push({ wy: e.y + 14, wx: e.x + 8, pj: true, tx: e.tx, ty: e.ty, dibujar: g => { sombraLocal(g, 5); pintarPJ(g, e.pal, e.dir, e.f, 0, 0); } });
   // criaturas salvajes en el pasto
   prepararSalvajes();
   for (const c of SALV.lista) {
     const px = c.x * T + (c.mov ? DX[c.dir] * c.prog : 0), py = c.y * T + (c.mov ? DY[c.dir] * c.prog : 0);
     const tx = c.mov && c.prog >= 8 ? c.x + DX[c.dir] : c.x, ty = c.mov && c.prog >= 8 ? c.y + DY[c.dir] : c.y;
-    lista.push({ wy: py + 14, wx: px + 8, pj: true, tx, ty, dibujar: () => {
+    lista.push({ wy: py + 14, wx: px + 8, pj: true, tx, ty, dibujar: g => {
       const salto = c.mov ? -Math.abs(Math.sin(c.prog / 16 * Math.PI)) * 3 : ((tick + c.x * 7) >> 4) % 2 ? -1 : 0;
-      if (c.nace > 0) b.globalAlpha *= 1 - c.nace / 20; else sombraLocal(5);
-      if (c.dir === 3) { b.save(); b.scale(-1, 1); b.drawImage(miniCriatura(c.id), -10, -20 + salto); b.restore(); }
-      else b.drawImage(miniCriatura(c.id), -10, -20 + salto);
+      if (c.nace > 0) g.globalAlpha *= 1 - c.nace / 20; else sombraLocal(g, 5);
+      if (c.dir === 3) { g.save(); g.scale(-1, 1); g.drawImage(spriteCriatura(c.id), -10, -20 + salto, 20, 20); g.restore(); }
+      else g.drawImage(spriteCriatura(c.id), -10, -20 + salto, 20, 20);
     } });
   }
   // de lo más lejano a lo más cercano
@@ -262,26 +263,25 @@ function dibujarMundo3D(m) {
   for (const o of lista) {
     const q = proyectar(o.wx, o.wy, cam);
     if (!q) continue;
-    if (!nieblaPuesta && q.v > 60) { niebla3D(m); nieblaPuesta = true; } // la neblina tapa lo lejano, no lo cercano
+    if (!nieblaPuesta && q.v > 60) { capa(g => niebla3D(m, g)); nieblaPuesta = true; } // la neblina tapa lo lejano, no lo cercano
     if (q.x < -60 * q.s - (o.ancho || 0) * q.s || q.x > W + 60 * q.s + (o.ancho || 0) * q.s) continue;
     const k = o.pj ? q.s * 1.12 : q.s;
-    b.save();
-    b.globalAlpha = Math.min(1, Math.max(0, (q.v - V3.VMIN + 2) / 14)) * (tapa(o, q) ? 0.45 : 1);
-    b.translate(q.x, q.y); b.scale(k, k);
-    o.dibujar();
-    b.restore();
-    // el pasto alto tapa los pies
+    const alfa = Math.min(1, Math.max(0, (q.v - V3.VMIN + 2) / 14)) * (tapa(o, q) ? 0.45 : 1);
+    let pasto = null;
     if (o.pj && o.tx !== undefined) {
       const ch = m.grilla[o.ty] && m.grilla[o.ty][o.tx];
-      if ((ch === ',' || ch === 'u') && !(o.yo && S.moviendo && S.prog < 8)) {
-        b.save(); b.translate(q.x, q.y); b.scale(k, k);
-        b.drawImage(TILES[ch], 0, 9, 16, 7, -8, -5, 16, 7);
-        b.restore();
-      }
+      if ((ch === ',' || ch === 'u') && !(o.yo && S.moviendo && S.prog < 8)) pasto = TILES[ch];
     }
+    capa(g => {
+      g.imageSmoothingEnabled = false;
+      g.globalAlpha = alfa;
+      g.translate(q.x, q.y); g.scale(k, k);
+      o.dibujar(g);
+      g.globalAlpha = 1;
+      if (pasto) g.drawImage(pasto, 0, 9, 16, 7, -8, -5, 16, 7); // el pasto alto tapa los pies
+    });
   }
-  if (!nieblaPuesta) niebla3D(m);
-  b.globalAlpha = 1;
+  if (!nieblaPuesta) capa(g => niebla3D(m, g));
   // hojitas y polvo que saltan al caminar
   for (const p of FXM.parts) {
     const q = proyectar(p.x, p.y, cam); if (!q) continue;
@@ -293,7 +293,7 @@ function dibujarMundo3D(m) {
   ui._proy = (wx, wy) => proyectar(wx, wy, cam);
   if (S.cartelLugar && S.cartelLugar.t > 0) S.cartelLugar.t--;
 }
-function sombraLocal(r) {
+function sombraLocal(b, r) {
   const a = b.globalAlpha;
   b.globalAlpha = a * 0.28; b.fillStyle = '#142014';
   b.beginPath(); b.ellipse(0, 0, r, r * 0.4, 0, 0, Math.PI * 2); b.fill();

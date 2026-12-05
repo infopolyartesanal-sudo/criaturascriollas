@@ -12478,7 +12478,7 @@ function dibujarTeclado() {
   caja(4, 4, 232, 42, 'info');
   sc.imageSmoothingEnabled = false;
   if (te.sprite) sc.drawImage(spriteCriatura(te.sprite), 8, 6, 36, 36);
-  else sc.drawImage(spriteChar(PAL.felipe, 0, 0), 16, 6, 22, 36);
+  else pintarPJ(sc, PAL.felipe, 0, 0, 27, 41, 26);
   txt(te.titulo, 48, 10, { t: 6, sombra: null, c: '#606060' });
   sc.fillStyle = '#ffffff'; sc.fillRect(48, 22, 150, 16);
   txt(te.texto + ((tick >> 4) % 2 === 0 && te.texto.length < te.max ? '_' : ''), 52, 26, { t: 8 });
@@ -12631,11 +12631,11 @@ function dibujarMochila() {
 
 // ---------- Dibujo del mundo ----------
 function dibujarPersonaje(pal, dir, frame, x, y) {
-  // los personajes miden 16x26: los pies (fila 24) quedan apoyados sobre la sombra
-  b.drawImage(spriteChar(pal, dir, frame), Math.round(x), Math.round(y) - 7);
+  // personajes nuevos (js/personajes.js): se pintan nítidos encima del piso, con los pies sobre la sombra
+  capa(g => pintarPJ(g, pal, dir, frame, x + 8, y + 17));
 }
 const PAL_AMIGO = { ...PAL.felipe, id: 'amigo', gorra: '#e04040', remera: '#e04040', raya: '#ffffff' };
-function dibujarBici(dir, x, y) {
+function dibujarBici(dir, x, y, b = buf.getContext('2d')) {
   x = Math.round(x); y = Math.round(y);
   b.strokeStyle = '#202020'; b.lineWidth = 1.5;
   b.fillStyle = '#d83030';
@@ -12652,6 +12652,7 @@ function dibujarBici(dir, x, y) {
 }
 function dibujarMundo() {
   const m = mapa();
+  ui._capa = [];
   if (typeof usar3D === 'function' && usar3D(m)) return dibujarMundo3D(m); // vista 3D (js/vista3d.js)
   ui._proy = null;
   const mw = m.grilla[0].length, mh = m.grilla.length;
@@ -12703,19 +12704,21 @@ function dibujarMundo() {
     if (e.salvaje) {
       const c = e.salvaje;
       const salto = c.mov ? -Math.abs(Math.sin(c.prog / 16 * Math.PI)) * 3 : ((tick + c.x * 7) >> 4) % 2 ? -1 : 0;
-      const img = miniCriatura(c.id);
+      const img = spriteCriatura(c.id);
       if (!c.nace) sombraPj(e.x - cx, e.y - cy - 1, 5 + salto);
-      b.save();
-      if (c.nace > 0) b.globalAlpha = 1 - c.nace / 20;
-      if (c.dir === 3) { b.translate(Math.round(e.x - cx) + 18, 0); b.scale(-1, 1); b.drawImage(img, 0, Math.round(e.y - cy - 6 + salto)); }
-      else b.drawImage(img, Math.round(e.x - cx - 2), Math.round(e.y - cy - 6 + salto));
-      b.restore();
+      const ex = e.x - cx, ey = e.y - cy, alfa = c.nace > 0 ? 1 - c.nace / 20 : 1;
       const ch = m.grilla[e.ty] && m.grilla[e.ty][e.tx];
-      if (ch === ',' || ch === 'u') b.drawImage(TILES[ch], 0, 9, 16, 7, e.x - cx, e.y - cy + 9, 16, 7);
+      capa(g => {
+        g.imageSmoothingEnabled = false; g.globalAlpha = alfa;
+        if (c.dir === 3) { g.translate(ex + 18, 0); g.scale(-1, 1); g.drawImage(img, 0, ey - 6 + salto, 20, 20); g.setTransform(ESC, 0, 0, ESC, 0, 0); }
+        else g.drawImage(img, ex - 2, ey - 6 + salto, 20, 20);
+        g.globalAlpha = 1;
+        if (ch === ',' || ch === 'u') g.drawImage(TILES[ch], 0, 9, 16, 7, ex, ey + 9, 16, 7);
+      });
       continue;
     }
     const bob = 0; // el cuerpo ya baja solo en el dibujo al dar cada paso
-    if (e.yo && S.bici) { dibujarBici(e.dir, e.x - cx, e.y - cy); dibujarPersonaje(e.pal, e.dir, 0, e.x - cx, e.y - cy - 6); continue; }
+    if (e.yo && S.bici) { const bx = e.x - cx, by2 = e.y - cy; capa(g => dibujarBici(e.dir, bx, by2, g)); dibujarPersonaje(e.pal, e.dir, 0, e.x - cx, e.y - cy - 6); continue; }
     if (e.yo && enAgua(m)) {
       const ola = ((tick >> 3) % 2) ? 1 : 0, bx = Math.round(e.x - cx), by = Math.round(e.y - cy) + ola;
       b.fillStyle = '#5a3a1a'; b.fillRect(bx, by + 8, 16, 7);
@@ -12728,16 +12731,18 @@ function dibujarMundo() {
     sombraPj(e.x - cx, e.y - cy);
     dibujarPersonaje(e.pal, e.dir, e.f, e.x - cx, e.y - cy - 3 + bob);
     const enPasto = m.grilla[e.ty] && (m.grilla[e.ty][e.tx] === ',' || m.grilla[e.ty][e.tx] === 'u') && !(e.yo && S.moviendo && S.prog < 8);
-    if (enPasto) b.drawImage(TILES[m.grilla[e.ty][e.tx]], 0, 9, 16, 7, e.x - cx, e.y - cy + 9, 16, 7);
+    if (enPasto) { const tl = TILES[m.grilla[e.ty][e.tx]], ex = e.x - cx, ey = e.y - cy; capa(g => { g.imageSmoothingEnabled = false; g.drawImage(tl, 0, 9, 16, 7, ex, ey + 9, 16, 7); }); }
   }
   dibujarFXMundo(m, cx, cy); // hojitas, polvo y partículas del lugar
   // Lugares oscuros (Gimnasio 5): solo se ve un círculo alrededor de Felipe
   if (m.oscuro) {
     const fx = ppx - cx + 8, fy = ppy - cy + 6;
     const muy = m.oscuro === 2; // El Monte Cerrado: todavía menos luz
-    const gr = b.createRadialGradient(fx, fy, muy ? 8 : 18, fx, fy, muy ? 40 : 70);
-    gr.addColorStop(0, muy ? 'rgba(4,10,4,0)' : 'rgba(12,4,28,0)'); gr.addColorStop(1, muy ? 'rgba(4,10,4,0.97)' : 'rgba(12,4,28,0.88)');
-    b.fillStyle = gr; b.fillRect(0, 0, W, H);
+    capa(g => {
+      const gr = g.createRadialGradient(fx, fy, muy ? 8 : 18, fx, fy, muy ? 40 : 70);
+      gr.addColorStop(0, muy ? 'rgba(4,10,4,0)' : 'rgba(12,4,28,0)'); gr.addColorStop(1, muy ? 'rgba(4,10,4,0.97)' : 'rgba(12,4,28,0.88)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    });
   }
   if (ui.raid) dibujarRaidArriba(cx, cy);
   // Nombre del lugar al entrar
@@ -12772,13 +12777,13 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MAPA 3D · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PERSONAJES NUEVOS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
   b.fillStyle = '#304860'; b.fillRect(0, 0, W, H);
   b.fillStyle = '#3a5a78'; for (let i = 0; i < H; i += 8) b.fillRect(0, i, W, 4);
-  b.drawImage(spriteChar(PAL.ceibo, 0, 0), 96, 16, 48, 78);
+  pintarPJ(b, PAL.ceibo, 0, 0, 120, 82, 48);
 }
 
 async function pantallaTitulo() {
@@ -13746,6 +13751,7 @@ function dibujar() {
   sc.drawImage(buf, 0, 0, pantalla.width, pantalla.height);
   sc.setTransform(ESC, 0, 0, ESC, 0, 0);
   sc.imageSmoothingEnabled = false;
+  if (S.escena === 'mundo') { pintarCapa(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
   if (S.escena === 'titulo') uiTitulo();
   if (S.escena === 'batalla') uiBatalla();
   if (S.escena === 'mundo' && ui.raid) textosRaid();
@@ -14941,7 +14947,7 @@ function dibujarEstadoMP() {
   if (ui._cam || ui._proy) for (const j of Object.values(MP.jugadores)) {
     if (j.mapa !== S.mapa || j.vx === undefined) continue;
     let x, y;
-    if (ui._proy) { const q = ui._proy(j.vx + 8, j.vy + 14); if (!q) continue; x = Math.round(q.x); y = Math.round(q.y - 34 * q.s); }
+    if (ui._proy) { const q = ui._proy(j.vx + 8, j.vy + 14); if (!q) continue; x = Math.round(q.x); y = Math.round(q.y - 30 * q.s); }
     else { x = Math.round(j.vx - ui._cam.x + 8); y = Math.round(j.vy - ui._cam.y - 18); }
     if (x < -20 || x > W + 20 || y < -8 || y > H) continue;
     const w = j.nombre.length * 5 + 6;
@@ -15942,7 +15948,7 @@ function dibujarBatalla() {
   b.strokeStyle = 'rgba(255,255,255,0.35)'; b.lineWidth = 1;
   b.beginPath(); b.ellipse(176, 63, 46, 9, 0, Math.PI * 1.05, Math.PI * 1.95); b.stroke();
   b.beginPath(); b.ellipse(64, 111, 60, 12, 0, Math.PI * 1.05, Math.PI * 1.95); b.stroke();
-  if (bt.entVis && bt.ent) { b.fillStyle = 'rgba(20,30,20,0.25)'; b.beginPath(); b.ellipse(176 + (bt.entDX || 0), 61, 14, 3, 0, 0, Math.PI * 2); b.fill(); b.drawImage(spriteChar(bt.ent.pal, 0, 0), 160 + (bt.entDX || 0), 10, 32, 52); }
+  if (bt.entVis && bt.ent) { b.fillStyle = 'rgba(20,30,20,0.25)'; b.beginPath(); b.ellipse(176 + (bt.entDX || 0), 61, 14, 3, 0, 0, Math.PI * 2); b.fill(); pintarPJ(b, bt.ent.pal, 0, 0, 176 + (bt.entDX || 0), 61, 34); }
   if (bt.multi) dibujarMulti();
   else {
     if (bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
@@ -16436,6 +16442,188 @@ function sombrasMundo(m, x0, y0, x1, y1, cx, cy) {
 }
 </script>
 <script>
+// ===== personajes.js =====
+'use strict';
+// =====================================================================================
+// ===== PERSONAJES NUEVOS, ESTILO "CHIBI" CON VOLUMEN (pedido de Felipe, 05/12/2026) =====
+// Felipe mandó capturas de Pokémon Negro 2: los personajes son chiquitos, cabezones, redondeados,
+// con contorno oscuro y luz suave. Estos se dibujan con formas (no píxel por píxel), en alta
+// resolución (64x88), con degradés de luz arriba-izquierda y sombra abajo-derecha.
+// Se pintan ENCIMA de la imagen del juego, en la pantalla grande (`sc`), así se ven nítidos y no
+// pixelados: en el mapa se juntan en `ui._capa` y `dibujar()` los pinta después del piso.
+// Caminan en 3 cuadros (quieto, paso con un pie, paso con el otro): piernas que se adelantan,
+// brazos al revés y el cuerpo que baja un poquito al pisar.
+// Son originales: no copian a ningún personaje de otro juego.
+// =====================================================================================
+const PJ_W = 64, PJ_H = 88, PJ_PIES = 86;
+const _cachePJ = {};
+
+function spritePJ(pal, dir, frame) {
+  const clave = pal.id + '_' + dir + '_' + frame;
+  if (_cachePJ[clave]) return _cachePJ[clave];
+  if (dir === 3) { // a la derecha: el de la izquierda espejado
+    const o = spritePJ(pal, 2, frame), c = nuevoCanvas(PJ_W, PJ_H), x = c.getContext('2d');
+    x.translate(PJ_W, 0); x.scale(-1, 1); x.drawImage(o, 0, 0);
+    return (_cachePJ[clave] = c);
+  }
+  const c = nuevoCanvas(PJ_W, PJ_H), g = c.getContext('2d');
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const by = frame ? 2 : 0;                       // al pisar, el cuerpo baja un poquito
+  const sw = frame === 1 ? 1 : frame === 2 ? -1 : 0; // para qué lado va el paso
+  const zap = pal.zapas || '#5a3a2a';
+  const OJO = '#2a2232';
+  // pinta una forma con degradé (luz arriba-izquierda) y contorno oscuro del mismo color
+  const forma = (camino, color, op = {}) => {
+    g.beginPath(); camino();
+    const [x0, y0, x1, y1] = op.caja || [0, 0, PJ_W, PJ_H];
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, tono(color, op.luz || 1.22)); gr.addColorStop(0.55, color); gr.addColorStop(1, tono(color, 0.72));
+    g.fillStyle = gr; g.fill();
+    if (op.sinBorde) return;
+    g.strokeStyle = tono(color, 0.4); g.lineWidth = op.borde || 2.2; g.stroke();
+  };
+  const rr = (x, y, w, h, r) => () => g.roundRect(x, y, w, h, r);
+  const elip = (x, y, rx, ry, a0 = 0, a1 = Math.PI * 2) => () => g.ellipse(x, y, rx, ry, 0, a0, a1);
+
+  // ---------- piernas ----------
+  const pierna = (cx, alto, color, czap, ang = 0, hx = cx, hy = 63 + by) => {
+    g.save(); g.translate(hx, hy); g.rotate(ang); g.translate(-hx, -hy);
+    forma(rr(cx - 5.5, hy - 1, 11, alto, 5), color, { caja: [cx - 6, hy, cx + 6, hy + alto] });
+    forma(elip(cx - (dir === 2 ? 2 : 0), hy + alto - 1, dir === 2 ? 8 : 7, 4.5), czap, { caja: [cx - 8, hy + alto - 5, cx + 8, hy + alto + 4] });
+    g.restore();
+  };
+  if (dir === 0 || dir === 1) {
+    pierna(26, 21 - by - (sw === 1 ? 4 : 0), pal.pant, zap);
+    pierna(38, 21 - by - (sw === -1 ? 4 : 0), pal.pant, zap);
+  } else {
+    if (!frame) { pierna(31, 21 - by, tono(pal.pant, 0.85), tono(zap, 0.85)); pierna(34, 21 - by, pal.pant, zap); }
+    else {
+      const a = 0.42;
+      pierna(32, 21 - by, tono(pal.pant, 0.8), tono(zap, 0.8), sw === 1 ? a : -a);   // la de atrás
+      pierna(32, 21 - by, pal.pant, zap, sw === 1 ? -a : a);                          // la de adelante
+    }
+  }
+  // ---------- pelo largo, por detrás ----------
+  if (pal.peloLargo) {
+    if (dir === 2) forma(rr(29, 20 + by, 22, 38, 10), pal.pelo);
+    else forma(rr(12, 20 + by, 40, dir === 1 ? 40 : 36, 12), pal.pelo);
+  }
+  // ---------- brazo de atrás (de costado) ----------
+  const brazo = (sx, sy, ang, color) => {
+    g.save(); g.translate(sx, sy); g.rotate(ang);
+    forma(rr(-4.5, -2, 9, 17, 4.5), color, { caja: [-5, 0, 5, 16] });
+    forma(elip(0, 17, 4.8, 4.8), tono(pal.piel, color === pal.remera ? 1 : 0.85), { caja: [-5, 13, 5, 22], borde: 1.8 });
+    g.restore();
+  };
+  if (dir === 2) brazo(35, 47 + by, -sw * 0.55, tono(pal.remera, 0.8));
+  // ---------- torso ----------
+  const largo = pal.guardapolvo ? 9 : 0;
+  if (dir === 0 || dir === 1) {
+    forma(rr(18, 43 + by, 28, 24 + largo, 9), pal.remera, { caja: [18, 43, 46, 68] });
+    if (pal.raya) { g.save(); g.beginPath(); g.roundRect(18, 43 + by, 28, 22, 9); g.clip(); g.fillStyle = pal.raya; g.fillRect(24, 43 + by, 3.5, 22); g.fillRect(36.5, 43 + by, 3.5, 22); g.restore(); }
+    if (pal.guardapolvo && dir === 0) { g.strokeStyle = tono(pal.remera, 0.6); g.lineWidth = 1.5; g.beginPath(); g.moveTo(32, 47 + by); g.lineTo(32, 66 + largo + by); g.stroke(); }
+    g.fillStyle = tono(pal.pant, 0.75); g.fillRect(19, 62 + by + largo, 26, 3.5);
+    // brazos a los costados: uno adelante (más abajo) y otro atrás
+    brazo(15, 46 + by, 0.12, pal.remera);
+    brazo(49, 46 + by, -0.12, pal.remera);
+    if (sw) { // el brazo que va adelante se ve un poco más largo
+      const lado = sw === 1 ? 49 : 15;
+      forma(elip(lado + (sw === 1 ? -1 : 1), 66 + by, 5, 5), pal.piel, { borde: 1.8 });
+    }
+  } else {
+    forma(rr(21, 43 + by, 22, 24 + largo, 9), pal.remera, { caja: [21, 43, 43, 68] });
+    if (pal.raya) { g.save(); g.beginPath(); g.roundRect(21, 43 + by, 22, 22, 9); g.clip(); g.fillStyle = pal.raya; g.fillRect(30, 43 + by, 3.5, 22); g.restore(); }
+    g.fillStyle = tono(pal.pant, 0.75); g.fillRect(22, 62 + by + largo, 20, 3.5);
+    brazo(30, 47 + by, sw * 0.55, pal.remera); // el de adelante
+  }
+  // ---------- cabeza (grande y redonda) ----------
+  const hx = dir === 2 ? 31 : 32, hy = 25 + by, R = 19.5;
+  if (dir !== 1) { // orejas
+    if (dir === 0) { forma(elip(12.5, hy + 4, 3.5, 4.5), pal.piel, { borde: 1.6 }); forma(elip(51.5, hy + 4, 3.5, 4.5), pal.piel, { borde: 1.6 }); }
+    else forma(elip(39, hy + 4, 3.8, 4.8), pal.piel, { borde: 1.6 });
+  }
+  g.beginPath(); g.arc(hx, hy, R, 0, Math.PI * 2);
+  const gc = g.createRadialGradient(hx - 7, hy - 8, 3, hx, hy, R + 2);
+  gc.addColorStop(0, tono(pal.piel, 1.18)); gc.addColorStop(0.7, pal.piel); gc.addColorStop(1, tono(pal.piel, 0.8));
+  g.fillStyle = gc; g.fill(); g.strokeStyle = tono(pal.piel, 0.42); g.lineWidth = 2.2; g.stroke();
+  if (dir === 2) forma(elip(hx - R + 0.5, hy + 5, 3, 2.6), pal.piel, { borde: 1.6 }); // nariz
+  // ---------- pelo ----------
+  const peloForma = () => {
+    g.save(); g.beginPath(); g.arc(hx, hy, R + 0.6, 0, Math.PI * 2); g.clip();
+    g.beginPath();
+    if (dir === 1) g.rect(0, 0, PJ_W, hy + 13);
+    else if (dir === 0) { g.rect(0, 0, PJ_W, hy - 6); for (let i = 0; i < 5; i++) { const x = hx - 16 + i * 8; g.moveTo(x - 5, hy - 7); g.lineTo(x, hy - 1 + (i % 2) * 2); g.lineTo(x + 5, hy - 7); } g.rect(hx - R - 1, hy - 7, 5, 14); g.rect(hx + R - 4, hy - 7, 5, 14); }
+    else { g.rect(0, 0, PJ_W, hy - 6); g.rect(hx + 1, 0, PJ_W, hy + 11); for (let i = 0; i < 3; i++) { const x = hx - 12 + i * 8; g.moveTo(x - 5, hy - 7); g.lineTo(x, hy - 1); g.lineTo(x + 5, hy - 7); } }
+    const gp = g.createLinearGradient(hx - R, hy - R, hx + R, hy + R);
+    gp.addColorStop(0, tono(pal.pelo, 1.3)); gp.addColorStop(0.5, pal.pelo); gp.addColorStop(1, tono(pal.pelo, 0.7));
+    g.fillStyle = gp; g.fill();
+    g.restore();
+    // brillito del pelo
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(hx - 2, hy - 2, R - 5, Math.PI * 1.15, Math.PI * 1.45); g.stroke();
+    g.beginPath(); g.arc(hx, hy, R, 0, Math.PI * 2); g.strokeStyle = tono(pal.piel, 0.42); g.lineWidth = 2.2; g.stroke();
+  };
+  if (!pal.gorra && !pal.boina && !pal.sombrero) peloForma();
+  else {
+    // con sombrero se ve el pelo a los costados y atrás
+    g.save(); g.beginPath(); g.arc(hx, hy, R + 0.6, 0, Math.PI * 2); g.clip();
+    g.fillStyle = pal.pelo;
+    if (dir === 1) g.fillRect(0, 0, PJ_W, hy + 13);
+    else if (dir === 0) { g.fillRect(hx - R - 1, hy - 8, 6, 14); g.fillRect(hx + R - 5, hy - 8, 6, 14); }
+    else g.fillRect(hx + 2, hy - 8, R, 18);
+    g.restore();
+    g.beginPath(); g.arc(hx, hy, R, 0, Math.PI * 2); g.strokeStyle = tono(pal.piel, 0.42); g.lineWidth = 2.2; g.stroke();
+  }
+  // ---------- gorra / boina / sombrero ----------
+  if (pal.gorra) {
+    const gg = pal.gorra;
+    forma(() => { g.ellipse(hx, hy - 6, R + 1.5, R - 3, 0, Math.PI, Math.PI * 2); g.closePath(); }, gg, { caja: [hx - R, hy - R - 4, hx + R, hy - 4] });
+    if (pal.raya && dir !== 1) { g.fillStyle = pal.raya; g.fillRect(dir === 2 ? hx + 2 : hx - 2, hy - 22, 4, 15); }
+    if (dir === 0) forma(elip(hx, hy - 5, R + 2, 5.5, 0, Math.PI), tono(gg, 0.75), { caja: [hx - R, hy - 6, hx + R, hy + 1] });
+    else if (dir === 2) forma(() => { g.ellipse(hx - R + 1, hy - 5, 11, 4, 0, 0, Math.PI * 2); }, tono(gg, 0.75));
+    else { g.fillStyle = tono(gg, 0.6); g.fillRect(hx - 6, hy - 7, 12, 3); }
+  } else if (pal.boina) {
+    forma(elip(hx, hy - 12, R + 3, 8), pal.boina);
+    forma(elip(hx, hy - 20, 2.5, 2.5), tono(pal.boina, 0.8), { borde: 1.4 });
+  } else if (pal.sombrero) {
+    forma(elip(hx, hy - 8, R + 9, 6.5), tono(pal.sombrero, 0.85));
+    forma(rr(hx - 13, hy - 27, 26, 19, 6), pal.sombrero);
+    g.fillStyle = tono(pal.sombrero, 0.55); g.fillRect(hx - 13, hy - 13, 26, 4);
+  }
+  // ---------- cara ----------
+  const ojo = (x, y) => {
+    g.fillStyle = OJO; g.beginPath(); g.ellipse(x, y, 2.9, 4.4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 0.8, y - 1.6, 1.3, 0, Math.PI * 2); g.fill();
+  };
+  const cachete = (x, y) => { g.fillStyle = 'rgba(240,110,110,0.35)'; g.beginPath(); g.ellipse(x, y, 3.4, 1.8, 0, 0, Math.PI * 2); g.fill(); };
+  if (dir === 0) {
+    ojo(hx - 7, hy + 4); ojo(hx + 7, hy + 4);
+    cachete(hx - 12, hy + 10); cachete(hx + 12, hy + 10);
+    if (pal.barba) forma(elip(hx, hy + 13, 11, 6.5), pal.barba, { borde: 1.6 });
+    else { g.strokeStyle = tono(pal.piel, 0.45); g.lineWidth = 1.5; g.beginPath(); g.arc(hx, hy + 11, 2.5, 0.2, Math.PI - 0.2); g.stroke(); }
+  } else if (dir === 2) {
+    ojo(hx - 11, hy + 4);
+    cachete(hx - 8, hy + 10);
+    if (pal.barba) forma(elip(hx - 9, hy + 13, 8, 5.5), pal.barba, { borde: 1.6 });
+  }
+  return (_cachePJ[clave] = c);
+}
+
+// Dibuja un personaje con los pies (centro) en (x, y), en el contexto que sea. ancho = 16 por defecto.
+function pintarPJ(g, pal, dir, frame, x, y, ancho = 16) {
+  const s = ancho / PJ_W, img = spritePJ(pal, dir, frame);
+  const suave = g.imageSmoothingEnabled;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(img, x - ancho / 2, y - PJ_PIES * s, ancho, PJ_H * s);
+  g.imageSmoothingEnabled = suave;
+}
+// Para el mapa: se anota y se pinta encima del piso, en la pantalla grande
+function capa(fn) { (ui._capa = ui._capa || []).push(fn); }
+function pintarCapa() {
+  if (!ui._capa) return;
+  for (const f of ui._capa) { sc.save(); f(sc); sc.restore(); }
+}
+</script>
+<script>
 // ===== vista3d.js =====
 'use strict';
 // =====================================================================================
@@ -16576,7 +16764,7 @@ function dibujarPiso3D(cache, cam) {
   }
   b.imageSmoothingEnabled = false;
 }
-function niebla3D(m) {
+function niebla3D(m, b) {
   const hor = V3.HOR + V3.VMIN, pf = perfilMapa(m);
   const col = m.cueva ? '58,48,56' : pf.tipo === 'nieve' ? '232,240,248' : pf.tipo === 'polvo' ? '240,224,192' : '216,240,255';
   const g = b.createLinearGradient(0, hor, 0, hor + 46);
@@ -16597,6 +16785,7 @@ function dibujarMundo3D(m) {
   const cam = V3.cam;
   const cache = prepararCache3D(m);
   pasoFXMundo(m);
+  ui._capa = [];
   refrescarCache3D(m, ppx, ppy);
   b.fillStyle = '#000'; b.fillRect(0, 0, W, H);
   dibujarCielo3D(m, cam);
@@ -16613,11 +16802,11 @@ function dibujarMundo3D(m) {
     for (let x = tx0; x <= tx1; x++) {
       const ch = m.grilla[y][x], alto = PARADAS[ch];
       if (!alto) continue;
-      lista.push({ wy: (y + 1) * T - 0.5, wx: x * T + 8, alto: 16 * alto, dibujar: () => {
+      lista.push({ wy: (y + 1) * T - 0.5, wx: x * T + 8, alto: 16 * alto, dibujar: g => {
         const img = TILES[ch];
-        b.drawImage(img, -8, -16 * alto, 16, 16 * alto);
+        g.drawImage(img, -8, -16 * alto, 16, 16 * alto);
         // un poco de sombra en la mitad de abajo para que se vea redondo
-        b.globalAlpha *= 0.18; b.fillStyle = '#102010'; b.fillRect(-8, -16 * alto * 0.35, 16, 16 * alto * 0.35);
+        g.globalAlpha *= 0.18; g.fillStyle = '#102010'; g.fillRect(-8, -16 * alto * 0.35, 16, 16 * alto * 0.35);
       } });
     }
   }
@@ -16626,65 +16815,65 @@ function dibujarMundo3D(m) {
     const k = e.tipo + e.w + 'x' + e.h + e.puerta;
     if (!EDIF[k]) EDIF[k] = crearEdificio(e.tipo, e.w, e.h, e.puerta);
     const img = EDIF[k], w = e.w * T, h = e.h * T;
-    lista.push({ wy: (e.y + e.h) * T, wx: e.x * T + w / 2, ancho: w, alto: h * 1.2, dibujar: () => {
-      b.drawImage(img, -w / 2, -h * 1.2, w, h * 1.2);
-      b.globalAlpha *= 0.2; b.fillStyle = '#000000'; b.fillRect(-w / 2 + w * 0.82, -h * 1.2, w * 0.18, h * 1.2); // costado en sombra
+    lista.push({ wy: (e.y + e.h) * T, wx: e.x * T + w / 2, ancho: w, alto: h * 1.2, dibujar: g => {
+      g.drawImage(img, -w / 2, -h * 1.2, w, h * 1.2);
+      g.globalAlpha *= 0.2; g.fillStyle = '#000000'; g.fillRect(-w / 2 + w * 0.82, -h * 1.2, w * 0.18, h * 1.2); // costado en sombra
     } });
   }
   // boleadoras con objetos y las de los iniciales
   for (const it of m.itemsSuelo || []) if (!S.flags['item_' + it.id] && it.x !== undefined)
-    lista.push({ wy: it.y * T + 14, wx: it.x * T + 8, dibujar: () => { sombraLocal(4); b.drawImage(spriteBoleadora(), -8, -15 + (((tick + it.x * 9) >> 5) % 2 ? -1 : 0)); } });
+    lista.push({ wy: it.y * T + 14, wx: it.x * T + 8, dibujar: g => { sombraLocal(g, 4); g.drawImage(spriteBoleadora(), -8, -15 + (((tick + it.x * 9) >> 5) % 2 ? -1 : 0)); } });
   for (const bo of m.boleadoras || []) {
     if (S.flags.inicial === bo.id || S.flags.inicialTomi === bo.id) continue;
-    lista.push({ wy: bo.y * T + 14, wx: bo.x * T + 8, dibujar: () => { sombraLocal(4); b.drawImage(spriteBoleadora(), -8, -15); } });
+    lista.push({ wy: bo.y * T + 14, wx: bo.x * T + 8, dibujar: g => { sombraLocal(g, 4); g.drawImage(spriteBoleadora(), -8, -15); } });
   }
   // barreras de los templos
   if (typeof TEMPLOS !== 'undefined') for (const [k, t] of Object.entries(TEMPLOS)) {
     if (t.ruta !== S.mapa || S.flags['templo_' + k]) continue;
-    for (const [x, y] of t.barrera) lista.push({ wy: (y + 1) * T - 1, wx: x * T + 8, dibujar: () => {
-      b.globalAlpha *= 0.55 + 0.25 * Math.sin(tick / 7 + x); b.fillStyle = BARRERA[k][0]; b.fillRect(-8, -30, 16, 30);
-      b.globalAlpha = 1; b.fillStyle = '#ffffff'; b.fillRect(-8, -30, 16, 1); b.fillStyle = '#404048'; b.fillRect(-8, -32, 2, 32); b.fillRect(6, -32, 2, 32);
+    for (const [x, y] of t.barrera) lista.push({ wy: (y + 1) * T - 1, wx: x * T + 8, dibujar: g => {
+      g.globalAlpha *= 0.55 + 0.25 * Math.sin(tick / 7 + x); g.fillStyle = BARRERA[k][0]; g.fillRect(-8, -30, 16, 30);
+      g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(-8, -30, 16, 1); g.fillStyle = '#404048'; g.fillRect(-8, -32, 2, 32); g.fillRect(6, -32, 2, 32);
     } });
   }
   // vecinos
   for (const n of npcsVisibles()) {
     if (n.criatura) {
-      lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, dibujar: () => {
-        const tam = 40, resp = ((tick >> 4) % 2) ? 1 : 0; sombraLocal(12);
-        b.drawImage(spriteCriatura(n.criatura), -tam / 2, -tam + resp, tam, tam - resp);
+      lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, dibujar: g => {
+        const tam = 40, resp = ((tick >> 4) % 2) ? 1 : 0; sombraLocal(g, 12);
+        g.drawImage(spriteCriatura(n.criatura), -tam / 2, -tam + resp, tam, tam - resp);
       } });
       continue;
     }
-    lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, pj: true, tx: n.x, ty: n.y, dibujar: () => { sombraLocal(5); dibujarPersonaje(n.pal, n.pal ? dirVisualNPC(n) : n.dir, 0, -8, -17); } });
+    lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, pj: true, tx: n.x, ty: n.y, dibujar: g => { sombraLocal(g, 5); pintarPJ(g, n.pal, dirVisualNPC(n), 0, 0, 0); } });
   }
   // Felipe
   let frame = 0;
   if (S.moviendo && !S.bici) frame = S.prog < 12 ? 1 + S.pasoAlt : 0;
-  lista.push({ wy: ppy + 14, wx: ppx + 8, pj: true, yo: true, tx: S.x, ty: S.y, dibujar: () => {
-    if (S.bici) { sombraLocal(7); dibujarBici(S.dir, -8, -14); dibujarPersonaje(PAL.felipe, S.dir, 0, -8, -20); return; }
+  lista.push({ wy: ppy + 14, wx: ppx + 8, pj: true, yo: true, tx: S.x, ty: S.y, dibujar: g => {
+    if (S.bici) { sombraLocal(g, 7); dibujarBici(S.dir, -8, -14, g); pintarPJ(g, PAL.felipe, S.dir, 0, 0, -3); return; }
     if (enAgua(m)) {
       const ola = ((tick >> 3) % 2) ? 1 : 0;
-      b.fillStyle = '#5a3a1a'; b.fillRect(-8, -6 + ola, 16, 7);
-      b.fillStyle = '#9a6a3a'; b.fillRect(-7, -6 + ola, 14, 2); b.fillRect(-7, -3 + ola, 14, 2);
-      b.fillStyle = '#e8f4ff'; b.fillRect(-9, ola, 3, 1); b.fillRect(6, ola, 3, 1);
-      dibujarPersonaje(PAL.felipe, S.dir, 0, -8, -21 + ola);
+      g.fillStyle = '#5a3a1a'; g.fillRect(-8, -6 + ola, 16, 7);
+      g.fillStyle = '#9a6a3a'; g.fillRect(-7, -6 + ola, 14, 2); g.fillRect(-7, -3 + ola, 14, 2);
+      g.fillStyle = '#e8f4ff'; g.fillRect(-9, ola, 3, 1); g.fillRect(6, ola, 3, 1);
+      pintarPJ(g, PAL.felipe, S.dir, 0, 0, -4 + ola);
       return;
     }
-    sombraLocal(5);
-    dibujarPersonaje(PAL.felipe, S.dir, frame, -8, -17);
+    sombraLocal(g, 5);
+    pintarPJ(g, PAL.felipe, S.dir, frame, 0, 0);
   } });
   // los otros jugadores de la sala
-  for (const e of entesMP()) lista.push({ wy: e.y + 14, wx: e.x + 8, pj: true, tx: e.tx, ty: e.ty, dibujar: () => { sombraLocal(5); dibujarPersonaje(e.pal, e.dir, e.f, -8, -17); } });
+  for (const e of entesMP()) lista.push({ wy: e.y + 14, wx: e.x + 8, pj: true, tx: e.tx, ty: e.ty, dibujar: g => { sombraLocal(g, 5); pintarPJ(g, e.pal, e.dir, e.f, 0, 0); } });
   // criaturas salvajes en el pasto
   prepararSalvajes();
   for (const c of SALV.lista) {
     const px = c.x * T + (c.mov ? DX[c.dir] * c.prog : 0), py = c.y * T + (c.mov ? DY[c.dir] * c.prog : 0);
     const tx = c.mov && c.prog >= 8 ? c.x + DX[c.dir] : c.x, ty = c.mov && c.prog >= 8 ? c.y + DY[c.dir] : c.y;
-    lista.push({ wy: py + 14, wx: px + 8, pj: true, tx, ty, dibujar: () => {
+    lista.push({ wy: py + 14, wx: px + 8, pj: true, tx, ty, dibujar: g => {
       const salto = c.mov ? -Math.abs(Math.sin(c.prog / 16 * Math.PI)) * 3 : ((tick + c.x * 7) >> 4) % 2 ? -1 : 0;
-      if (c.nace > 0) b.globalAlpha *= 1 - c.nace / 20; else sombraLocal(5);
-      if (c.dir === 3) { b.save(); b.scale(-1, 1); b.drawImage(miniCriatura(c.id), -10, -20 + salto); b.restore(); }
-      else b.drawImage(miniCriatura(c.id), -10, -20 + salto);
+      if (c.nace > 0) g.globalAlpha *= 1 - c.nace / 20; else sombraLocal(g, 5);
+      if (c.dir === 3) { g.save(); g.scale(-1, 1); g.drawImage(spriteCriatura(c.id), -10, -20 + salto, 20, 20); g.restore(); }
+      else g.drawImage(spriteCriatura(c.id), -10, -20 + salto, 20, 20);
     } });
   }
   // de lo más lejano a lo más cercano
@@ -16701,26 +16890,25 @@ function dibujarMundo3D(m) {
   for (const o of lista) {
     const q = proyectar(o.wx, o.wy, cam);
     if (!q) continue;
-    if (!nieblaPuesta && q.v > 60) { niebla3D(m); nieblaPuesta = true; } // la neblina tapa lo lejano, no lo cercano
+    if (!nieblaPuesta && q.v > 60) { capa(g => niebla3D(m, g)); nieblaPuesta = true; } // la neblina tapa lo lejano, no lo cercano
     if (q.x < -60 * q.s - (o.ancho || 0) * q.s || q.x > W + 60 * q.s + (o.ancho || 0) * q.s) continue;
     const k = o.pj ? q.s * 1.12 : q.s;
-    b.save();
-    b.globalAlpha = Math.min(1, Math.max(0, (q.v - V3.VMIN + 2) / 14)) * (tapa(o, q) ? 0.45 : 1);
-    b.translate(q.x, q.y); b.scale(k, k);
-    o.dibujar();
-    b.restore();
-    // el pasto alto tapa los pies
+    const alfa = Math.min(1, Math.max(0, (q.v - V3.VMIN + 2) / 14)) * (tapa(o, q) ? 0.45 : 1);
+    let pasto = null;
     if (o.pj && o.tx !== undefined) {
       const ch = m.grilla[o.ty] && m.grilla[o.ty][o.tx];
-      if ((ch === ',' || ch === 'u') && !(o.yo && S.moviendo && S.prog < 8)) {
-        b.save(); b.translate(q.x, q.y); b.scale(k, k);
-        b.drawImage(TILES[ch], 0, 9, 16, 7, -8, -5, 16, 7);
-        b.restore();
-      }
+      if ((ch === ',' || ch === 'u') && !(o.yo && S.moviendo && S.prog < 8)) pasto = TILES[ch];
     }
+    capa(g => {
+      g.imageSmoothingEnabled = false;
+      g.globalAlpha = alfa;
+      g.translate(q.x, q.y); g.scale(k, k);
+      o.dibujar(g);
+      g.globalAlpha = 1;
+      if (pasto) g.drawImage(pasto, 0, 9, 16, 7, -8, -5, 16, 7); // el pasto alto tapa los pies
+    });
   }
-  if (!nieblaPuesta) niebla3D(m);
-  b.globalAlpha = 1;
+  if (!nieblaPuesta) capa(g => niebla3D(m, g));
   // hojitas y polvo que saltan al caminar
   for (const p of FXM.parts) {
     const q = proyectar(p.x, p.y, cam); if (!q) continue;
@@ -16732,7 +16920,7 @@ function dibujarMundo3D(m) {
   ui._proy = (wx, wy) => proyectar(wx, wy, cam);
   if (S.cartelLugar && S.cartelLugar.t > 0) S.cartelLugar.t--;
 }
-function sombraLocal(r) {
+function sombraLocal(b, r) {
   const a = b.globalAlpha;
   b.globalAlpha = a * 0.28; b.fillStyle = '#142014';
   b.beginPath(); b.ellipse(0, 0, r, r * 0.4, 0, 0, Math.PI * 2); b.fill();

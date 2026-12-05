@@ -994,7 +994,7 @@ function dibujarTeclado() {
   caja(4, 4, 232, 42, 'info');
   sc.imageSmoothingEnabled = false;
   if (te.sprite) sc.drawImage(spriteCriatura(te.sprite), 8, 6, 36, 36);
-  else sc.drawImage(spriteChar(PAL.felipe, 0, 0), 16, 6, 22, 36);
+  else pintarPJ(sc, PAL.felipe, 0, 0, 27, 41, 26);
   txt(te.titulo, 48, 10, { t: 6, sombra: null, c: '#606060' });
   sc.fillStyle = '#ffffff'; sc.fillRect(48, 22, 150, 16);
   txt(te.texto + ((tick >> 4) % 2 === 0 && te.texto.length < te.max ? '_' : ''), 52, 26, { t: 8 });
@@ -1147,11 +1147,11 @@ function dibujarMochila() {
 
 // ---------- Dibujo del mundo ----------
 function dibujarPersonaje(pal, dir, frame, x, y) {
-  // los personajes miden 16x26: los pies (fila 24) quedan apoyados sobre la sombra
-  b.drawImage(spriteChar(pal, dir, frame), Math.round(x), Math.round(y) - 7);
+  // personajes nuevos (js/personajes.js): se pintan nítidos encima del piso, con los pies sobre la sombra
+  capa(g => pintarPJ(g, pal, dir, frame, x + 8, y + 17));
 }
 const PAL_AMIGO = { ...PAL.felipe, id: 'amigo', gorra: '#e04040', remera: '#e04040', raya: '#ffffff' };
-function dibujarBici(dir, x, y) {
+function dibujarBici(dir, x, y, b = buf.getContext('2d')) {
   x = Math.round(x); y = Math.round(y);
   b.strokeStyle = '#202020'; b.lineWidth = 1.5;
   b.fillStyle = '#d83030';
@@ -1168,6 +1168,7 @@ function dibujarBici(dir, x, y) {
 }
 function dibujarMundo() {
   const m = mapa();
+  ui._capa = [];
   if (typeof usar3D === 'function' && usar3D(m)) return dibujarMundo3D(m); // vista 3D (js/vista3d.js)
   ui._proy = null;
   const mw = m.grilla[0].length, mh = m.grilla.length;
@@ -1219,19 +1220,21 @@ function dibujarMundo() {
     if (e.salvaje) {
       const c = e.salvaje;
       const salto = c.mov ? -Math.abs(Math.sin(c.prog / 16 * Math.PI)) * 3 : ((tick + c.x * 7) >> 4) % 2 ? -1 : 0;
-      const img = miniCriatura(c.id);
+      const img = spriteCriatura(c.id);
       if (!c.nace) sombraPj(e.x - cx, e.y - cy - 1, 5 + salto);
-      b.save();
-      if (c.nace > 0) b.globalAlpha = 1 - c.nace / 20;
-      if (c.dir === 3) { b.translate(Math.round(e.x - cx) + 18, 0); b.scale(-1, 1); b.drawImage(img, 0, Math.round(e.y - cy - 6 + salto)); }
-      else b.drawImage(img, Math.round(e.x - cx - 2), Math.round(e.y - cy - 6 + salto));
-      b.restore();
+      const ex = e.x - cx, ey = e.y - cy, alfa = c.nace > 0 ? 1 - c.nace / 20 : 1;
       const ch = m.grilla[e.ty] && m.grilla[e.ty][e.tx];
-      if (ch === ',' || ch === 'u') b.drawImage(TILES[ch], 0, 9, 16, 7, e.x - cx, e.y - cy + 9, 16, 7);
+      capa(g => {
+        g.imageSmoothingEnabled = false; g.globalAlpha = alfa;
+        if (c.dir === 3) { g.translate(ex + 18, 0); g.scale(-1, 1); g.drawImage(img, 0, ey - 6 + salto, 20, 20); g.setTransform(ESC, 0, 0, ESC, 0, 0); }
+        else g.drawImage(img, ex - 2, ey - 6 + salto, 20, 20);
+        g.globalAlpha = 1;
+        if (ch === ',' || ch === 'u') g.drawImage(TILES[ch], 0, 9, 16, 7, ex, ey + 9, 16, 7);
+      });
       continue;
     }
     const bob = 0; // el cuerpo ya baja solo en el dibujo al dar cada paso
-    if (e.yo && S.bici) { dibujarBici(e.dir, e.x - cx, e.y - cy); dibujarPersonaje(e.pal, e.dir, 0, e.x - cx, e.y - cy - 6); continue; }
+    if (e.yo && S.bici) { const bx = e.x - cx, by2 = e.y - cy; capa(g => dibujarBici(e.dir, bx, by2, g)); dibujarPersonaje(e.pal, e.dir, 0, e.x - cx, e.y - cy - 6); continue; }
     if (e.yo && enAgua(m)) {
       const ola = ((tick >> 3) % 2) ? 1 : 0, bx = Math.round(e.x - cx), by = Math.round(e.y - cy) + ola;
       b.fillStyle = '#5a3a1a'; b.fillRect(bx, by + 8, 16, 7);
@@ -1244,16 +1247,18 @@ function dibujarMundo() {
     sombraPj(e.x - cx, e.y - cy);
     dibujarPersonaje(e.pal, e.dir, e.f, e.x - cx, e.y - cy - 3 + bob);
     const enPasto = m.grilla[e.ty] && (m.grilla[e.ty][e.tx] === ',' || m.grilla[e.ty][e.tx] === 'u') && !(e.yo && S.moviendo && S.prog < 8);
-    if (enPasto) b.drawImage(TILES[m.grilla[e.ty][e.tx]], 0, 9, 16, 7, e.x - cx, e.y - cy + 9, 16, 7);
+    if (enPasto) { const tl = TILES[m.grilla[e.ty][e.tx]], ex = e.x - cx, ey = e.y - cy; capa(g => { g.imageSmoothingEnabled = false; g.drawImage(tl, 0, 9, 16, 7, ex, ey + 9, 16, 7); }); }
   }
   dibujarFXMundo(m, cx, cy); // hojitas, polvo y partículas del lugar
   // Lugares oscuros (Gimnasio 5): solo se ve un círculo alrededor de Felipe
   if (m.oscuro) {
     const fx = ppx - cx + 8, fy = ppy - cy + 6;
     const muy = m.oscuro === 2; // El Monte Cerrado: todavía menos luz
-    const gr = b.createRadialGradient(fx, fy, muy ? 8 : 18, fx, fy, muy ? 40 : 70);
-    gr.addColorStop(0, muy ? 'rgba(4,10,4,0)' : 'rgba(12,4,28,0)'); gr.addColorStop(1, muy ? 'rgba(4,10,4,0.97)' : 'rgba(12,4,28,0.88)');
-    b.fillStyle = gr; b.fillRect(0, 0, W, H);
+    capa(g => {
+      const gr = g.createRadialGradient(fx, fy, muy ? 8 : 18, fx, fy, muy ? 40 : 70);
+      gr.addColorStop(0, muy ? 'rgba(4,10,4,0)' : 'rgba(12,4,28,0)'); gr.addColorStop(1, muy ? 'rgba(4,10,4,0.97)' : 'rgba(12,4,28,0.88)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    });
   }
   if (ui.raid) dibujarRaidArriba(cx, cy);
   // Nombre del lugar al entrar
@@ -1288,13 +1293,13 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MAPA 3D · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PERSONAJES NUEVOS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
   b.fillStyle = '#304860'; b.fillRect(0, 0, W, H);
   b.fillStyle = '#3a5a78'; for (let i = 0; i < H; i += 8) b.fillRect(0, i, W, 4);
-  b.drawImage(spriteChar(PAL.ceibo, 0, 0), 96, 16, 48, 78);
+  pintarPJ(b, PAL.ceibo, 0, 0, 120, 82, 48);
 }
 
 async function pantallaTitulo() {
@@ -2262,6 +2267,7 @@ function dibujar() {
   sc.drawImage(buf, 0, 0, pantalla.width, pantalla.height);
   sc.setTransform(ESC, 0, 0, ESC, 0, 0);
   sc.imageSmoothingEnabled = false;
+  if (S.escena === 'mundo') { pintarCapa(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
   if (S.escena === 'titulo') uiTitulo();
   if (S.escena === 'batalla') uiBatalla();
   if (S.escena === 'mundo' && ui.raid) textosRaid();

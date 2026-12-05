@@ -288,7 +288,7 @@ function dibujarBatalla() {
   b.strokeStyle = 'rgba(255,255,255,0.35)'; b.lineWidth = 1;
   b.beginPath(); b.ellipse(176, 63, 46, 9, 0, Math.PI * 1.05, Math.PI * 1.95); b.stroke();
   b.beginPath(); b.ellipse(64, 111, 60, 12, 0, Math.PI * 1.05, Math.PI * 1.95); b.stroke();
-  if (bt.entVis && bt.ent) { b.fillStyle = 'rgba(20,30,20,0.25)'; b.beginPath(); b.ellipse(176 + (bt.entDX || 0), 61, 14, 3, 0, 0, Math.PI * 2); b.fill(); b.drawImage(spriteChar(bt.ent.pal, 0, 0), 160 + (bt.entDX || 0), 10, 32, 52); }
+  if (bt.entVis && bt.ent) { b.fillStyle = 'rgba(20,30,20,0.25)'; b.beginPath(); b.ellipse(176 + (bt.entDX || 0), 61, 14, 3, 0, 0, Math.PI * 2); b.fill(); pintarPJ(b, bt.ent.pal, 0, 0, 176 + (bt.entDX || 0), 61, 34); }
   if (bt.multi) dibujarMulti();
   else {
     if (bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
