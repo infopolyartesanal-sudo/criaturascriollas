@@ -10,7 +10,7 @@ function pisable(m, x, y, npcsOk) {
   const g = m.grilla; if (y < 0 || x < 0 || y >= g.length || x >= g[0].length) return false;
   const e = edif(m, x, y);
   if (e && !(e.abre && x === e.x + e.puerta && y === e.y + e.h - 1)) return false;
-  if (!CAM.has(g[y][x]) && !'XZOA~'.includes(g[y][x])) return false; // el agua (BALSA) y lo que rompe el PICO o corta el CORTE también se pasan
+  if (!CAM.has(g[y][x]) && !'XZOAQ~'.includes(g[y][x])) return false; // el agua (BALSA) y lo que rompe el PICO o corta el CORTE también se pasan
   if (!npcsOk && (m.npcs || []).some(n => n.x === x && n.y === y)) return false;
   return true;
 }
@@ -31,12 +31,13 @@ for (const [id, m] of Object.entries(M)) {
     if (!pisable(d, s.ax, s.ay)) err(id, '->', s.a, 'llega a baldosa no pisable', s.ax, s.ay, d.grilla[s.ay] && d.grilla[s.ay][s.ax]);
     if ((d.salidas || []).some(t => t.x === s.ax && t.y === s.ay)) err(id, '->', s.a, 'llega arriba de otra salida');
     if (!(d.salidas || []).some(t => t.a === id)) err(id, '->', s.a, 'no tiene vuelta');
-    if (!CAM.has(g[s.y][s.x]) && g[s.y][s.x] !== 'm') err(id, 'salida en baldosa no pisable', s.x, s.y);
+    if (!CAM.has(g[s.y][s.x]) && g[s.y][s.x] !== 'm' && g[s.y][s.x] !== '~') err(id, 'salida en baldosa no pisable', s.x, s.y); // ~: salidas por agua (con BALSA)
   }
   for (const n of m.npcs || []) if (!pisable(m, n.x, n.y, true)) err(id, 'npc en lugar no pisable', n.id, n.x, n.y, g[n.y] && g[n.y][n.x]);
   for (const [k] of Object.entries(m.carteles || {})) { const [x, y] = k.split(',').map(Number); if (g[y][x] !== 'S') err(id, 'cartel sin S', k); }
   for (let y = 0; y < g.length; y++) for (let x = 0; x < W; x++) if (g[y][x] === 'S' && !(m.carteles || {})[x + ',' + y]) err(id, 'S sin texto', x, y);
   if (m.encuentros) for (const [e] of m.encuentros.lista) if (!E[e]) err(id, 'especie inexistente', e);
+  if (m.encuentrosAgua) for (const [e] of m.encuentrosAgua.lista) if (!E[e]) err(id, 'especie de agua inexistente', e);
   // Todas las salidas conectadas entre sí (BFS desde la primera)
   const sal = m.salidas || [];
   if (sal.length > 1) {

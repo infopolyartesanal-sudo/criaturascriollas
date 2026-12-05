@@ -33,7 +33,7 @@ function alternar3D() {
   try { localStorage.setItem('cc_3d', V3.activa ? 'si' : 'no'); } catch (e) {}
 }
 // Baldosas que se dibujan paradas, y qué alto tienen (en baldosas)
-const PARADAS = { T: 1.35, Y: 1.5, C: 1.2, A: 1.3, K: 1.1, N: 1.25, R: 1.15, O: 1.0, X: 0.9, Z: 0.95 };
+const PARADAS = { T: 1.35, Y: 1.5, C: 1.2, A: 1.3, K: 1.1, N: 1.25, R: 1.15, O: 1.0, X: 0.9, Z: 0.95, D: 1.4, U: 0.8, G: 1.2, Q: 1.0 };
 
 function usar3D(m) {
   if (!V3.activa || m.oscuro || ui.raid) return false;

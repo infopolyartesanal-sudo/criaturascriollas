@@ -329,7 +329,7 @@ function npcEn(x, y) { return npcsVisibles().find(n => n.x === x && n.y === y); 
 function edificioEn(m, x, y) {
   return (m.edificios || []).find(e => x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h);
 }
-const CAMINABLE = new Set(['.', ',', '=', 'F', '_', 'm', 'r', 'h', 'v', 'q', ':', '-', 'u', 'w']);
+const CAMINABLE = new Set(['.', ',', '=', 'F', '_', 'm', 'r', 'h', 'v', 'q', ':', '-', 'u', 'w', 'M', 'H', 'P', 'I']);
 function transitable(x, y) {
   const m = mapa();
   if (y < 0 || x < 0 || y >= m.grilla.length || x >= m.grilla[0].length) return false;
@@ -346,7 +346,7 @@ function transitable(x, y) {
 }
 // ---------- Rocas y bloques de hielo que se rompen con el PICO ----------
 // Se guardan en S.flags.rocas = { mapa: ['x,y', ...] }; ROCAS_ORIG recuerda dónde estaban para empezar de nuevo
-const ROMPIBLE = { X: '-', Z: 'w', O: ':', A: '.' }; // A: árbol raro (se corta con CORTE)
+const ROMPIBLE = { X: '-', Z: 'w', O: ':', A: '.', Q: ':' }; // A: árbol raro y Q: compuerta de madera (se cortan con CORTE)
 const ROCAS_ORIG = [];
 for (const [id, m] of Object.entries(MAPAS)) m.grilla.forEach((f, y) => f.forEach((c, x) => { if (ROMPIBLE[c]) ROCAS_ORIG.push([id, x, y, c]); }));
 function restaurarRocas() {
@@ -359,6 +359,16 @@ function restaurarRocas() {
   }
 }
 async function romperRoca(x, y, ch) {
+  if (ch === 'Q') { // COMPUERTA de madera vieja (Minas de Wanda → Cueva mágica)
+    if (!S.bolsa.corte) { await decir('Una COMPUERTA de madera vieja tapa un hueco en la roca. Se ve una luz rosada del otro lado... Con un CORTE se podría abrir.'); return; }
+    if (!(await siNo('Una COMPUERTA de madera vieja tapa un hueco. ¿La cortás con el CORTE?'))) return;
+    for (let i = 0; i < 3; i++) { ui.flash = 1; await esperar(2); ui.flash = 0; await esperar(3); }
+    mapa().grilla[y][x] = ROMPIBLE[ch];
+    S.flags.rocas = S.flags.rocas || {};
+    (S.flags.rocas[S.mapa] = S.flags.rocas[S.mapa] || []).push(x + ',' + y);
+    await decir('¡ZAS! ¡La compuerta cayó! Del hueco sale una luz rosada y brillitos... ¡Hay otra cueva!');
+    return;
+  }
   if (ch === 'A') { // ÁRBOL RARO: se corta con el CORTE que regala LUNA
     if (!S.bolsa.corte) { await decir('Un árbol RARO, retorcido y violeta, tapa el camino. Con un CORTE se podría cortar.'); return; }
     if (!(await siNo('Un árbol RARO tapa el camino. ¿Lo cortás con el CORTE?'))) return;
@@ -476,13 +486,15 @@ async function interactuar(x, y) {
 let SALV = { mapa: null, lista: [], espera: 0 };
 function esZonaSalvaje(m, x, y) {
   const ch = m.grilla[y] && m.grilla[y][x];
-  return ch === ',' || ch === 'u' || (m.cueva && ch === ':');
+  if (ch === '~') return !!(m.encuentrosAgua && S.bolsa.balsa); // criaturas de AGUA: se ven nadando cuando tenés la BALSA
+  return ch === ',' || ch === 'u' || ch === 'M' || ch === 'P' || (m.cueva && ch === ':');
 }
+const esAguaSalvaje = (m, x, y) => m.grilla[y] && m.grilla[y][x] === '~';
 function salvajeEn(x, y) { return SALV.lista.find(c => c.x === x && c.y === y); }
 function maxSalvajes(m) {
   let n = 0;
   for (let y = 0; y < m.grilla.length; y++) for (let x = 0; x < m.grilla[y].length; x++) if (esZonaSalvaje(m, x, y)) n++;
-  return n ? Math.max(2, Math.min(6, Math.round(n / 14))) : 0;
+  return n ? Math.max(2, Math.min(m.encuentrosAgua && S.bolsa.balsa ? 8 : 6, Math.round(n / 14))) : 0;
 }
 function lugarLibreSalvaje(m, x, y) {
   return esZonaSalvaje(m, x, y) && !salvajeEn(x, y) && !npcEn(x, y) && !edificioEn(m, x, y) &&
@@ -500,8 +512,10 @@ function aparecerSalvaje(m, lejos) {
     const y = Math.floor(Math.random() * m.grilla.length), x = Math.floor(Math.random() * m.grilla[0].length);
     if (!lugarLibreSalvaje(m, x, y)) continue;
     if (lejos && Math.abs(x - S.x) + Math.abs(y - S.y) < 4) continue;
-    const e = elegirEspecie(m.encuentros);
-    SALV.lista.push({ ...e, x, y, dir: 0, prog: 0, mov: false, quieto: 30 + Math.floor(Math.random() * 90), nace: 20 });
+    const agua = esAguaSalvaje(m, x, y);
+    if (!agua && !m.encuentros) continue;
+    const e = elegirEspecie(agua ? m.encuentrosAgua : m.encuentros);
+    SALV.lista.push({ ...e, x, y, dir: 0, prog: 0, mov: false, quieto: 30 + Math.floor(Math.random() * 90), nace: 20, agua });
     return;
   }
 }
@@ -509,14 +523,14 @@ function prepararSalvajes() {
   const m = mapa();
   if (SALV.mapa === S.mapa) return;
   SALV = { mapa: S.mapa, lista: [], espera: 0 };
-  if (!m.encuentros) return;
+  if (!m.encuentros && !m.encuentrosAgua) return;
   const max = maxSalvajes(m);
   for (let i = 0; i < max; i++) aparecerSalvaje(m, true);
 }
 function pasoSalvajes() {
   prepararSalvajes();
   const m = mapa();
-  if (!m.encuentros) return;
+  if (!m.encuentros && !m.encuentrosAgua) return;
   // Repone criaturas de a poco
   if (SALV.lista.length < maxSalvajes(m) && --SALV.espera <= 0) { aparecerSalvaje(m, true); SALV.espera = 180; }
   for (const c of SALV.lista) {
@@ -532,7 +546,7 @@ function pasoSalvajes() {
     const nx = c.x + DX[d], ny = c.y + DY[d];
     // Se mueven solo por el pasto alto y no se meten donde está Felipe (ni a donde está yendo)
     const destinoFelipe = S.moviendo ? [S.x + DX[S.dir], S.y + DY[S.dir]] : [S.x, S.y];
-    if (lugarLibreSalvaje(m, nx, ny) && !(nx === destinoFelipe[0] && ny === destinoFelipe[1]) &&
+    if (lugarLibreSalvaje(m, nx, ny) && esAguaSalvaje(m, nx, ny) === !!c.agua && !(nx === destinoFelipe[0] && ny === destinoFelipe[1]) &&
         !SALV.lista.some(o => o.mov && o.x + DX[o.dir] === nx && o.y + DY[o.dir] === ny)) {
       c.mov = true; c.prog = 0;
     } else c.quieto = 20 + Math.floor(Math.random() * 40);
@@ -1322,7 +1336,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN REVIVIR Y CARAMELOS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN MANSIÓN Y RUTAS DE AGUA · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {

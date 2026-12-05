@@ -6499,3 +6499,320 @@ for (const [mapa, id, peso] of [['pampa', 'brasiolo', 5], ['caldenal', 'brasiolo
 // TRAPOILLO: trapos viejos entre las piedras de las RUINAS DE QUILMES. TAPIZOR: vuela sobre la LÍNEA SUR.
 MAPAS.quilmes.encuentros.lista.push(['trapoillo', 10]);
 MAPAS.ruta14.encuentros.lista.push(['tapizor', 8]);
+
+// =====================================================================================
+// ===== MANSIÓN EMBRUJADA, CUEVA MÁGICA, RUTAS DE AGUA Y CRIATURAS QUE NADAN (06/12/2026) =====
+// Pedidos de Poly y Felipe:
+// - La MANSIÓN EMBRUJADA (Fantasma/Siniestro) en el camino al Gimnasio 5: se entra por el norte de la
+//   Ruta 14 · Línea Sur. Jardín con lápidas y árboles secos, y la casona adentro (a oscuras).
+// - En las MINAS DE WANDA (la primera cueva del viaje) hay una COMPUERTA de madera que se corta con
+//   el CORTE: atrás está la CUEVA MÁGICA (Hada/Psíquico).
+// - Algunas criaturas muy buenas que solo salían al final ahora aparecen antes (no todas).
+// - Con la BALSA, en el agua aparecen criaturas de tipo AGUA nadando (como cuando se navega en los
+//   juegos de criaturas). Y hay tres rutas de agua nuevas: RÍO PARANÁ, GOLFO NUEVO y CANAL BEAGLE.
+// =====================================================================================
+const RIO_PARANA = [
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  '--~--~~~-~-~~----~--~~--~-~~--------',
+  '~~~j~~~~~~j~~jjj~~j~~~~j~j~~jjj~j~jT',
+  '~~~~~~~~~~~~~~~~~~~~~~~j-----~~~~~TT',
+  '~~~~~~j-,,,-j~~~~~~~~~--,T,,,--~~~TT',
+  '~~~~~~-,T,,,-j~~~~~~~~-,,,,,,,-~~~TT',
+  '~~~~~~j-,,,-~~~~~~~~~~--,,,,,--~~~TT',
+  '~~~~~~~~~~~~~~~~~~~~~~~j-----j~~~~TT',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TT',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~TT',
+  '~~~~~~~~~~~~~~j-----~~~~~~~~~~---jTT',
+  '~~~~~~~~~~~~~--,T,,,--~~~~~~~-,,,-TT',
+  '~~~~~~~~~~~~j-,,T,,,,-j~~~~~~-,T,-TT',
+  '~~~~~~~~~~~~~--,,,,,--~~~~~~~-,,,-TT',
+  '~~~~~~~~~~~~~~j-----j~~~~~~~~j---jTT',
+  '~j~~jj~~~~~j~j~j~~~~jjj~jj~j~~~j~~TT',
+  '~-~~--~-~~--~-~-~~~----~----~~~-----',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+];
+const GOLFO_NUEVO = [
+  'RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR',
+  '---~--~-~--------~~---~~-~~--R',
+  '~~j~jj~~~jjj~jjjj~~j~~~~~~~j~R',
+  '~~~~~~-----~~~~~~~~~~~~~~~~~~R',
+  '~~~~~-uuuuu-~~~~~~-----~~~~~~R',
+  '~~~~j-uuRRu-j~~~~-uuuRu-~~~~~R',
+  '~~~~~-uRRuu-~~~~j-uuuuu-j~~~~R',
+  '~~~~~~-----~~~~~~-uuuuu-~~~~~R',
+  '~~~~~~~~~~~~~~~~~~-----~~~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~j~~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~---~~~R',
+  '~~~~~~~~~j-----j~~~~~~-uuu-~~R',
+  '~~~~~~~~--uuRuu--~~~~-uRuuu-~R',
+  '~~~~~~~j-uuuuuuu-~~~~-uuRRu-jR',
+  '~~~~~~~~--uuuuu--~~~~-uRuuu-~R',
+  '~~~~~~~~~j-----~~~~~~j-uuu-j~R',
+  '~~~~~~~~~~~~~~~~~~~~~~j---~~~R',
+  '~~~~~~~~~~~~~~~~~~~~~~~~j~~~~R',
+  'j~j~~j~~~j~~jj~~~~~~~jjj~j~~jj',
+  '---~--~-~-~---~~~~~~----------',
+  'RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR',
+];
+const CANAL_BEAGLE = [
+  'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN',
+  'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN',
+  'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN',
+  'w~wwwww~w~~w~ww~~w~~wwww~~www~wwNN',
+  '~~~~~j~~j~~~~j~~~~~~~~~~~~~~j~jjNN',
+  '~~~~~~~~~~~~~~~~~wuuuw~~~~~~~~~~NN',
+  '~~~~~~~~~~~~~~~jwuNuuuw~~~~~~~~~NN',
+  '~~~~~~~~jwwwj~~~jwuuuw~~~~~~~~~~NN',
+  '~~~~~~~~wuuuw~~~~~~~~~~~~~~~~~~~NN',
+  '~~~~~~~~wuuuw~~~~~~~~~~~~~~~~~~~NN',
+  '~~~~~~~~wuuuw~~~~~~~~~~~~~~~~~~~NN',
+  '~~~~~~~~jwwwj~~~~~~~~~~wwwww~~~~NN',
+  '~~~~~~~~~~~~~~~~~~~~~~wuuuuuw~~~NN',
+  '~~~~~~~~~~~~~~~~~~~~~jwuuNuuwj~~NN',
+  '~~~~~~~~~~~~~~~~~~~~~~wuuuuuw~~~NN',
+  '~j~j~~~~~~j~jj~~jjjjjjjwwwww~~~jjN',
+  '~www~~w~w~wwwww~wwwwwwwwwwww~~wwwN',
+  'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN',
+  'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN',
+  'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN',
+];
+
+const JARDIN_MANSION = [
+  'NNNNNNNNNNNNNNNNNNNNNN',
+  'NNDuuuu........uuuDDNN',
+  'NNuuUuu........uuUuuNN',
+  'NNuuuuD........Duuu.NN',
+  'NNU.uuu........uuu.UNN',
+  'NNuu.Du........uD.uuNN',
+  'NNuuu.u........u.uuuNN',
+  'NNUuuu..ff==ff..uuuUNN',
+  'NNuuuu..f.==.f..uuuuNN',
+  'NNuDuu....==....uDuuNN',
+  'NNuuuu.U..==..U.uuuuNN',
+  'NN......D.==.D......NN',
+  'NNUuu.....==.....uuUNN',
+  'NNuuuu.U..==..U.uuuuNN',
+  'NNuuuu....==....uuuuNN',
+  'NNDu......==......uDNN',
+  'NN.u.U....==....U.u.NN',
+  'NNuuu.....==.....uuuNN',
+  'NNuuuD....==....Duu.NN',
+  'NNNNNNNNNN==NNNNNNNNNN',
+];
+const MANSION = [
+  'VVVVVVVVVVVVVVVVVVVVVVVV',
+  'VkkMMMMHHHVVVHHHMMMMbbHV',
+  'VMMMMMMHHHVVVHHHMMMMMMHV',
+  'VMMtMMMHHHHHHHHHMMMtMMHV',
+  'VMMMMMMHVVVHVVVHMMMMMMHV',
+  'VVVVHVVVVMMHMMVVVVHVVVVV',
+  'VMMMHMMMVMMHMMVMMMHMMMMV',
+  'VMMMHMMMVMMHMMVMMMHMMMMV',
+  'VMtMHMMMVVVHVVVMMMHMMtMV',
+  'VMMMHHHHHHHHHHHHHHHMMMMV',
+  'VVVVVVVVHVVVVVVHVVVVVVVV',
+  'VkkHHHHHHMMMMMMHHHHHHkkV',
+  'VHHHMMMMMMMMMMMMMMMMHHHV',
+  'VHtHMMMMMMMMMMMMMMMMHtHV',
+  'VHHHMMMMMMMtMMMMMMMMHHHV',
+  'VHHHHHHHHHHHHHHHHHHHHHHV',
+  'VVVVVVVVVVVmmVVVVVVVVVVV',
+];
+const CUEVA_MAGICA = [
+  'GGGGGGGGGGGGGGGGGGGGGG',
+  'GGPPPPPPGGGGGGPPPPPPGG',
+  'GGPPPPPPPIIIIPPPPPPPGG',
+  'GGPPGGPPPIGGIPPPGGPPGG',
+  'GGPPGGPPPIGGIPPPGGPPGG',
+  'GGPPPPPPPIIIIPPPPPPPGG',
+  'GGGGGPPPPPPIPPPPGGGGGG',
+  'GGPPPPPGGGPIPGGGPPPPGG',
+  'GGPPPPPGGGPIPGGGPPPPGG',
+  'GGPPIIIIIIIIIIIIIIIIGG',
+  'GGPPIPPPPPPIPPPPPPPIII',
+  'GGPPIPPGGGGIGGGGPPPPGG',
+  'GGPPIPPGPPPIPPPGPPPPGG',
+  'GGGGIGGGPPPIPPPGGGGGGG',
+  'GGPPIPPPPPPIPPPPPPPPGG',
+  'GGPPIIIIIIIIIIIIIIPPGG',
+  'GGPPPPPGGGGIGGGGPPPPGG',
+  'GGPPPPPGPPPIPPPGPPPPGG',
+  'GGGGPPPPPPPIPPPPPPGGGG',
+  'GGPPPPPPPIIIIIPPPPPPGG',
+  'GGPPPPPPPIIIIIPPPPPPGG',
+  'GGGGGGGGGGGGGGGGGGGGGG',
+];
+
+{
+  // ---------- MANSIÓN EMBRUJADA ----------
+  const r14 = MAPAS.ruta14;
+  for (const [x, y] of [[20, 0], [21, 0], [20, 1], [21, 1]]) r14.grilla[y][x] = '-';
+  r14.salidas.push({ x: 20, y: 0, a: 'jardin_mansion', ax: 10, ay: 18, dir: 1 }, { x: 21, y: 0, a: 'jardin_mansion', ax: 11, ay: 18, dir: 1 });
+  r14.grilla[2][22] = 'S';
+  r14.carteles['22,2'] = 'Al NORTE: la vieja MANSIÓN de los Lagos. Dicen que de noche se prenden las velas solas...';
+  MAPAS.jardin_mansion = {
+    nombre: 'JARDÍN DE LA MANSIÓN', exterior: true, grilla: desdeTexto(JARDIN_MANSION),
+    edificios: [{ x: 7, y: 1, w: 8, h: 6, tipo: 'mansion', puerta: 4, abre: true }],
+    salidas: [
+      { x: 10, y: 19, a: 'ruta14', ax: 20, ay: 2, dir: 0 },
+      { x: 11, y: 19, a: 'ruta14', ax: 21, ay: 2, dir: 0 },
+      { x: 11, y: 6, a: 'mansion', ax: 11, ay: 15, dir: 1 },
+    ],
+    carteles: { '12,17': 'MANSIÓN DE LOS LAGOS. Cerrada hace cien años. NO ENTRAR. (Alguien tachó el NO.)' },
+    objetos: { U: 'Una lápida vieja. Dice: "Aquí descansa Sir Ponchito, el gato más valiente".', D: 'Un árbol seco y retorcido. Parece que te mira.' },
+    encuentros: { lista: [['farolito', 12], ['trapoillo', 12], ['sombrapio', 10], ['garkol', 8], ['howlup', 6], ['candilejo', 4], ['yelmito', 4]], min: 36, max: 39 },
+    npcs: [
+      entrenadorNPC({
+        id: 'mansion_cazafantasmas', x: 6, y: 13, dir: 3, pal: PAL.chica, nombre: 'CAZAFANTASMAS LOLA', equipo: [['farolito', 38], ['lechuzonte', 38], ['candilejo', 39]],
+        antes: ['LOLA: ¡Shhh! Estoy cazando fantasmas. ¿Vos también? ¡Entonces peleamos!'],
+        gana: 'LOLA: ¡Uy! Bueno... adentro hay fantasmas de verdad. ¡Andá con cuidado!',
+        despues: 'LOLA: Adentro todo está oscuro. Las criaturas aparecen sobre las ALFOMBRAS viejas.',
+      }),
+    ],
+  };
+  MAPAS.mansion = {
+    nombre: 'MANSIÓN EMBRUJADA', oscuro: true, grilla: desdeTexto(MANSION), edificios: [],
+    salidas: [{ x: 11, y: 16, a: 'jardin_mansion', ax: 11, ay: 7, dir: 0 }, { x: 12, y: 16, a: 'jardin_mansion', ax: 11, ay: 7, dir: 0 }],
+    objetos: { k: 'Libros viejísimos: "Cómo hablar con los espíritus", "Recetas de la abuela fantasma"...', t: 'Una mesa con velas derretidas. Todavía están tibias...', b: 'Una cama con sábanas que se mueven solas.', V: 'Papel tapiz violeta, despegado. Detrás se oye un susurro.' },
+    encuentros: { lista: [['trapoillo', 10], ['tapizor', 9], ['yelmito', 9], ['sombrapio', 9], ['espiritajo', 8], ['candilejo', 7], ['farolito', 6], ['garkol', 6], ['mimetit', 4], ['yaguaraba', 3], ['umbracor', 2], ['cobijoso', 2], ['almohadonf', 2]], min: 38, max: 42 },
+    npcs: [
+      entrenadorNPC({
+        id: 'mansion_medium', x: 5, y: 7, dir: 0, pal: PAL.chica, nombre: 'MÉDIUM ÁGATA', equipo: [['candilejo', 40], ['tapizor', 40], ['escudoespectro', 41]],
+        antes: ['ÁGATA: Los espíritus me dijeron que ibas a venir... y que ibas a perder.'],
+        gana: 'ÁGATA: Los espíritus se equivocaron. Pasa seguido.',
+        despues: 'ÁGATA: Arriba a la derecha vive la DAMA DE LA MANSIÓN. Hace cien años que espera a alguien valiente.',
+      }),
+      entrenadorNPC({
+        id: 'mansion_mayordomo', x: 15, y: 12, dir: 0, pal: PAL.abuelo, nombre: 'MAYORDOMO FANTASMA', equipo: [['noctigarra', 40], ['yaguaraba', 41], ['gargorrupt', 41]],
+        antes: ['MAYORDOMO: Buenas noches. La señora no recibe visitas... salvo que me gane.'],
+        gana: 'MAYORDOMO: Muy bien. La señora lo espera arriba, en el ala del este.',
+        despues: 'MAYORDOMO: ¿Le sirvo un té? Ah, no: los fantasmas no tomamos té.',
+      }),
+      entrenadorNPC({
+        id: 'mansion_dama', x: 20, y: 2, dir: 0, pal: PAL.mama, nombre: 'DAMA DE LA MANSIÓN', equipo: [['gargorrupt', 43], ['almohadonf', 43], ['espectroferro', 43], ['umbracor', 44], ['cobijoso', 44]],
+        antes: ['DAMA: Cien años esperé a alguien que no se asustara de mi casa...', '¡Mostrame si tus criaturas son valientes de verdad!'],
+        gana: 'DAMA: ¡Qué valentía! Por fin puedo descansar tranquila...',
+        despues: 'DAMA: Gracias por visitarme, Felipe. Volvé cuando quieras: la casa ya no da tanto miedo.',
+      }),
+    ],
+  };
+  // La Dama, cuando le ganás, te deja su tesoro
+  const dama = MAPAS.mansion.npcs.find(n => n.id === 'mansion_dama'), hDama = dama.hablar;
+  dama.hablar = async () => {
+    await hDama();
+    if (S.flags.ent_mansion_dama && !S.flags.tesoroDama) {
+      S.flags.tesoroDama = true;
+      for (const [obj, n] of Object.entries({ velaAnima: 1, piedraNoche: 1, megaBoleadora: 3, revivir: 2 })) {
+        S.bolsa[obj] = (S.bolsa[obj] || 0) + n;
+        await decir(`¡Felipe recibió ${n > 1 ? n + ' ' : ''}${OBJETOS[obj].nombre}!`);
+      }
+      guardar();
+    }
+  };
+  MAPAS.jardin_mansion.grilla[17][12] = 'S';
+  LUGAR_GEO_EXTRA.jardin_mansion = [-70.2, -41.1];
+
+  // ---------- CUEVA MÁGICA (detrás de la compuerta de las Minas de Wanda) ----------
+  const mi = MAPAS.minas;
+  mi.grilla[10][2] = 'Q'; mi.grilla[10][1] = ':';
+  mi.salidas.push({ x: 1, y: 10, a: 'cueva_magica', ax: 20, ay: 10, dir: 2 });
+  MAPAS.cueva_magica = {
+    nombre: 'CUEVA MÁGICA', exterior: true, cueva: true, grilla: desdeTexto(CUEVA_MAGICA), edificios: [],
+    salidas: [{ x: 21, y: 10, a: 'minas', ax: 2, ay: 10, dir: 3 }],
+    objetos: { G: 'Cristales rosados y violetas. Si los mirás mucho, parece que se mueven.' },
+    encuentros: { lista: [['faeve', 12], ['plumeluz', 11], ['espejito', 9], ['lechucita', 9], ['mythfae', 7], ['spritefae', 6], ['mimetit', 6], ['espejon', 5], ['lechuzonte', 4], ['cintarrote', 4], ['lumisprite', 2]], min: 31, max: 35 },
+    npcs: [
+      entrenadorNPC({
+        id: 'magica_bailarina', x: 6, y: 14, dir: 3, pal: PAL.chica, nombre: 'BAILARINA ESTELA', equipo: [['mythfae', 34], ['plumeluz', 33], ['danzaluz', 35]],
+        antes: ['ESTELA: ¡Bienvenido a la CUEVA MÁGICA! Acá las criaturas bailan con la luz. ¿Bailamos una batalla?'],
+        gana: 'ESTELA: ¡Qué ritmo! Tus criaturas brillan.',
+        despues: 'ESTELA: Al fondo hay una FAEVE que cura a las criaturas cansadas. ¡Es la mejor!',
+      }),
+      entrenadorNPC({
+        id: 'magica_mago', x: 16, y: 12, dir: 2, pal: PAL.abuelo, nombre: 'MAGO ARMANDO', equipo: [['espejon', 35], ['lechuzonte', 35], ['pumentor', 36]],
+        antes: ['ARMANDO: ¡Abracadabra! Te voy a hacer desaparecer... ¡la victoria!'],
+        gana: 'ARMANDO: ¡Desapareció mi victoria! Qué truco más raro.',
+        despues: 'ARMANDO: Los espejos de esta cueva muestran el futuro. En el tuyo veo... ¡muchas insignias!',
+      }),
+      { id: 'magica_fuente', x: 11, y: 19, dir: 0, criatura: 'faeve',
+        hablar: async () => {
+          await decir('Una FAEVE brillante revolotea sobre una fuente de luz...');
+          ui.flash = 1; await esperar(4); ui.flash = 0;
+          curarEquipo();
+          await decir('¡La luz cubrió a tu equipo! Todas tus criaturas se curaron.');
+        } },
+    ],
+  };
+  LUGAR_GEO_EXTRA.cueva_magica = [-54.3, -25.95];
+
+  // ---------- Criaturas muy buenas que ahora aparecen ANTES (no todas: las otras siguen al final) ----------
+  const sumar = (mapa, esp, peso) => MAPAS[mapa].encuentros.lista.push([esp, peso]);
+  sumar('sierras', 'halcochapa', 6);   // → TURBIHALCÓN (Acero/Volador) al 24
+  sumar('travesia', 'halcochapa', 7);
+  sumar('talampaya', 'topometa', 7);   // → TALADROTÁN (Acero/Tierra) al 25
+  sumar('ruta6', 'criolobo', 6);       // → FILOLOBO (Acero/Hielo) al 26
+  sumar('monte', 'espiritajo', 5);     // → ESPECTROPUÑO (Lucha/Fantasma) al 25
+  // (Plumeluz y Yelmito/Sombrapío están en la Cueva mágica y en la Mansión; Ballenata y Ninfagua en el agua)
+
+  // ---------- Criaturas de AGUA que se ven nadando (con la BALSA) ----------
+  const agua = (mapa, min, max, lista) => { if (MAPAS[mapa]) MAPAS[mapa].encuentrosAgua = { lista, min, max }; };
+  agua('pueblo', 20, 24, [['carpinchu', 10], ['ajolodo', 8], ['junquito', 8], ['ninfagua', 4]]);
+  agua('banado', 22, 26, [['carpinchu', 10], ['ajolodo', 9], ['yacarelito', 9], ['larvin', 6], ['ninfagua', 6], ['ballenata', 3]]);
+  agua('pantano', 24, 28, [['ninfagua', 10], ['boilpole', 8], ['yacarextro', 6], ['branquiotox', 6], ['junquito', 6]]);
+  agua('ruta2', 34, 38, [['yacarextro', 10], ['carpinchon', 8], ['totorarca', 8], ['branquiotox', 7], ['tenazagua', 6], ['ballenata', 5], ['iberaxolot', 2]]);
+  agua('villa', 34, 38, [['yacarextro', 10], ['totorarca', 8], ['tenazagua', 6], ['ballenata', 5]]);
+  agua('mocona', 36, 40, [['boilpole', 10], ['aquastinger', 8], ['tenazagua', 8], ['coralfae', 6], ['yacarextro', 6], ['geyserdrake', 2]]);
+  agua('bariloche', 40, 44, [['celestin', 10], ['carpibarro', 9], ['submarinoz', 6], ['coralfae', 6], ['geyserdrake', 4]]);
+  agua('nahuel', 41, 45, [['geyserdrake', 9], ['coralfae', 8], ['submarinoz', 7], ['orcub', 6], ['azularza', 4]]);
+  agua('ruta16', 46, 50, [['orcub', 10], ['submarinoz', 8], ['celestin', 8], ['azularza', 6], ['carpibarro', 6], ['tenazagua', 5]]);
+  agua('ruta17', 48, 52, [['orcub', 10], ['glaciorka', 6], ['submarinoz', 8], ['tenazagua', 6], ['azularza', 6]]);
+  agua('ruta18', 50, 54, [['glaciorka', 9], ['abismantis', 6], ['azularza', 7], ['geyserdrake', 7], ['hidrotitan', 2]]);
+  agua('ushuaia', 52, 55, [['glaciorka', 9], ['orcub', 8], ['abismantis', 6], ['hidrotitan', 3]]);
+  agua('ruta21', 55, 58, [['glyptopampa', 9], ['geyserdrake', 8], ['coralfae', 6], ['aquastinger', 6]]);
+  agua('ruta22', 57, 60, [['geyserdrake', 9], ['aquastinger', 8], ['glaciorka', 6], ['iberadraco', 4], ['hidrotitan', 3]]);
+
+  // ---------- Tres RUTAS DE AGUA nuevas (solo con la BALSA) ----------
+  const rutaAgua = (id, nombre, grilla, desde, entradas, llegadaDesde, filas, enc, encA, npcs, cartel) => {
+    const H = grilla.length;
+    MAPAS[id] = {
+      nombre, exterior: true, grilla: desdeTexto(grilla), edificios: [],
+      salidas: filas.map((y, i) => ({ x: 0, y, a: desde, ax: llegadaDesde[i][0], ay: llegadaDesde[i][1], dir: 2 })),
+      encuentros: enc, encuentrosAgua: encA, npcs, carteles: {},
+    };
+    const M0 = MAPAS[desde];
+    entradas.forEach(([x, y], i) => { M0.grilla[y][x] = '~'; M0.salidas.push({ x, y, a: id, ax: 2, ay: filas[i], dir: 3 }); });
+  };
+  rutaAgua('rio_parana', 'RÍO PARANÁ', RIO_PARANA, 'villa', [[23, 13], [23, 14]], [[22, 13], [22, 14]], [9, 10],
+    { lista: [['carpinchon', 10], ['yacarextro', 8], ['totorarca', 8], ['anahisa', 6], ['arquineo', 6], ['tenazagua', 4]], min: 46, max: 50 },
+    { lista: [['tenazagua', 10], ['ballenata', 8], ['submarinoz', 6], ['yacarextro', 8], ['iberaxolot', 5], ['iberadraco', 3], ['abismantis', 2]], min: 47, max: 51 },
+    [entrenadorNPC({ id: 'parana_pescador', x: 17, y: 13, dir: 2, pal: PAL.beto, nombre: 'PESCADOR RAMÓN', equipo: [['abismantis', 50], ['iberadraco', 50], ['submarinoz', 51]],
+      antes: ['RAMÓN: ¡Llegaste remando hasta mi isla! Eso merece una batalla.'], gana: 'RAMÓN: ¡Me hundiste el bote!', despues: 'RAMÓN: Río abajo, con paciencia, a veces se ve un HIDROTITAN.' })]);
+  MAPAS.ruta16.grilla[15][20] = '~'; MAPAS.ruta16.grilla[16][20] = '~';
+  rutaAgua('golfo_nuevo', 'GOLFO NUEVO · MAR ARGENTINO', GOLFO_NUEVO, 'ruta16', [[21, 15], [21, 16]], [[19, 15], [19, 16]], [12, 13],
+    { lista: [['pinguinoide', 10], ['vientuino', 6], ['celestin', 8], ['condorito', 6], ['carpibarro', 6]], min: 49, max: 53 },
+    { lista: [['ballenata', 8], ['submarinoz', 9], ['orcub', 9], ['glaciorka', 6], ['azularza', 6], ['hidrotitan', 3]], min: 50, max: 54 },
+    [entrenadorNPC({ id: 'golfo_buzo', x: 23, y: 18, dir: 2, pal: PAL.beto, nombre: 'BUZO MARTÍN', equipo: [['glaciorka', 53], ['hidrotitan', 53], ['azularza', 54]],
+      antes: ['MARTÍN: ¡Vengo de ver ballenas! ¿Me ayudás a entrar en calor con un duelo?'], gana: 'MARTÍN: ¡Qué frío! Y qué fuerte peleás.', despues: 'MARTÍN: Las BALLENATAS crecen y se vuelven acorazadas. ¡Son tremendas!' })]);
+  MAPAS.ushuaia.grilla[11][21] = 'h'; // un muellecito entre los juncos para salir con la balsa
+  rutaAgua('canal_beagle', 'CANAL BEAGLE', CANAL_BEAGLE, 'ushuaia', [[23, 12], [23, 13]], [[22, 12], [22, 13]], [9, 10],
+    { lista: [['pinguinoide', 10], ['vientuino', 8], ['glaciperador', 4], ['escarchin', 6], ['nevulon', 6]], min: 52, max: 56 },
+    { lista: [['glaciorka', 10], ['orcub', 8], ['hidrotitan', 5], ['abismantis', 6], ['geyserdrake', 6]], min: 53, max: 57 },
+    [entrenadorNPC({ id: 'beagle_capitana', x: 19, y: 6, dir: 0, pal: PAL.chica, nombre: 'CAPITANA SOLEDAD', equipo: [['hidrotitan', 56], ['glaciorka', 56], ['abismantis', 57]],
+      antes: ['SOLEDAD: ¡En el Canal Beagle mando yo! A ver si tu balsa aguanta.'], gana: 'SOLEDAD: ¡Abandonen el barco! Ganaste, grumete.', despues: 'SOLEDAD: Del otro lado del canal está el FIN DEL MUNDO. ¡Lindo, eh!' })]);
+  LUGAR_GEO_EXTRA.rio_parana = [-58.9, -27.4];
+  LUGAR_GEO_EXTRA.golfo_nuevo = [-64.6, -42.7];
+  LUGAR_GEO_EXTRA.canal_beagle = [-67.9, -54.9];
+
+  // ---------- Objetos tirados en los lugares nuevos ----------
+  const base = ITEMS_SUELO.length;
+  [['mansion', 'revivir', 2], ['jardin_mansion', 'piedraNoche', 1], ['cueva_magica', 'nectarFloral', 1], ['cueva_magica', 'megaBoleadora', 3],
+    ['rio_parana', 'caramelo', 1], ['golfo_nuevo', 'megaBoleadora', 3], ['canal_beagle', 'caramelo', 1]]
+    .forEach(([mapa, obj, n], i) => ITEMS_SUELO.push({ id: 'suelo' + (base + i), mapa, obj, n }));
+}

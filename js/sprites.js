@@ -541,6 +541,65 @@ function crearTiles() {
     sobre(x, [['r', 4, 10, 8, 5, '#6a5a8a'], ['r', 3, 9, 10, 2, '#8a7aaa'], ['e', 8, 6, 4.5, 4.5, '#f85888'], ['e', 6.5, 4.5, 1.3, 1.3, '#ffd0e0', 's']]);
   });
   t['c'] = mk(x => { piso(x); sobre(x, [['r', 1, 8, 14, 7, '#909aa8'], ['r', 3, 1, 10, 7, '#404858'], ['r', 4, 2, 8, 5, '#80e0a0', 'c']]); });
+  // ===== Mansión embrujada y Cueva mágica (06/12/2026) =====
+  // Q: compuerta de madera vieja en la roca (se corta con CORTE)
+  t['Q'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#9a8670');
+    R(x, 1, 1, 14, 15, '#6a4422');
+    for (const xx of [2, 6, 10]) { R(x, xx, 1, 3, 15, '#8a5a2e'); R(x, xx, 1, 1, 15, '#a07040'); }
+    R(x, 1, 4, 14, 2, '#4a2c14'); R(x, 1, 11, 14, 2, '#4a2c14');
+    R(x, 3, 4, 1, 1, '#c0c0c8'); R(x, 12, 4, 1, 1, '#c0c0c8'); R(x, 3, 11, 1, 1, '#c0c0c8'); R(x, 12, 11, 1, 1, '#c0c0c8');
+  });
+  // U: lápida
+  t['U'] = mk(x => {
+    pasto(x); R(x, 0, 0, 16, 16, '#6a8a5a');
+    sobre(x, [['r', 3, 4, 10, 11, '#8a8a96'], ['e', 8, 4.5, 5, 3.5, '#8a8a96'], ['r', 4, 13, 8, 2, '#5a5a66'], ['r', 7, 6, 2, 6, '#5a5a66', 'c'], ['r', 5, 8, 6, 1.6, '#5a5a66', 'c']]);
+  });
+  // D: árbol seco y retorcido
+  t['D'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#6a8a5a');
+    sobre(x, [['p', [[7, 16], [6, 9], [3, 5], [2, 2], [4, 3], [7, 7], [8, 2], [9, 1], [9, 7], [12, 3], [14, 3], [10, 9], [9, 16]], '#3a2a2a']]);
+  });
+  // M: alfombra vieja de la mansión (ahí aparecen las criaturas)
+  t['M'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#5a2030');
+    R(x, 1, 1, 14, 14, '#7a2a3e');
+    for (let i = 0; i < 16; i += 4) { R(x, i, 0, 2, 1, '#c0a040'); R(x, i + 1, 15, 2, 1, '#c0a040'); }
+    R(x, 6, 6, 4, 4, '#9a4058'); R(x, 7, 7, 2, 2, '#c0a040');
+    R(x, 3, 10, 3, 1, '#3a1420'); R(x, 11, 3, 2, 2, '#3a1420');
+  });
+  // H: piso de madera vieja
+  t['H'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#6a5040');
+    for (const y of [3, 7, 11, 15]) R(x, 0, y, 16, 1, '#4a3428');
+    R(x, 5, 0, 1, 3, '#4a3428'); R(x, 11, 4, 1, 3, '#4a3428'); R(x, 3, 8, 1, 3, '#4a3428'); R(x, 13, 12, 1, 3, '#4a3428');
+    R(x, 9, 9, 2, 1, '#7a6050');
+  });
+  // V: pared vieja de la mansión (papel tapiz violeta despegado)
+  t['V'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#4a3a5a');
+    for (let xx = 2; xx < 16; xx += 5) R(x, xx, 0, 1, 12, '#5a4a6a');
+    R(x, 0, 12, 16, 4, '#2a2030'); R(x, 0, 12, 16, 1, '#3a2c40');
+    R(x, 9, 3, 4, 5, '#6a5a7a'); R(x, 10, 7, 2, 2, '#4a3a5a');
+  });
+  // G: pared de cristal de la Cueva mágica
+  t['G'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#6a4a8a');
+    sobre(x, [['p', [[1, 15], [4, 3], [7, 15]], '#d090f0'], ['p', [[6, 15], [10, 1], [14, 15]], '#f0b0e0'], ['p', [[11, 15], [15, 7], [16, 15]], '#a070e0'], ['p', [[9, 6], [10, 2], [11, 6]], '#ffffff']]);
+  });
+  // P: piso mágico, brilla (ahí aparecen las criaturas)
+  t['P'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#c8a8e0');
+    for (const [a, b] of [[3, 2], [11, 5], [6, 12], [13, 13], [1, 8], [8, 7]]) R(x, a, b, 1, 1, '#ffffff');
+    R(x, 10, 10, 3, 1, '#f0c8f8'); R(x, 11, 9, 1, 3, '#f0c8f8');
+    R(x, 2, 4, 2, 1, '#a888d0');
+  });
+  // I: piso de cristal liso (camino)
+  t['I'] = mk(x => {
+    R(x, 0, 0, 16, 16, '#dccaf0');
+    R(x, 0, 0, 16, 1, '#c8b0e8'); R(x, 0, 0, 1, 16, '#c8b0e8');
+    R(x, 7, 7, 2, 2, '#ffffff');
+  });
   return t;
 }
 
@@ -561,10 +620,10 @@ function crearEdificio(tipo, w, h, puerta) {
     return c;
   }
   const techoH = (h - 2) * 16 + 4;
-  const pared = tipo === 'lab' ? '#eef2f6' : tipo.startsWith('gimnasio') ? '#ece4f4' : tipo === 'adobe' ? '#e0c08a' : tipo.startsWith('templo') ? '#d8d0c4' : '#f6eedc';
+  const pared = tipo === 'mansion' ? '#8a8098' : tipo === 'lab' ? '#eef2f6' : tipo.startsWith('gimnasio') ? '#ece4f4' : tipo === 'adobe' ? '#e0c08a' : tipo.startsWith('templo') ? '#d8d0c4' : '#f6eedc';
   R(2, techoH - 4, ancho - 4, alto - techoH + 4, pared);
   R(2, alto - 3, ancho - 4, 3, '#a89878');
-  const TECHOS = { lab: '#4f7fa8', casa2: '#3f8f6f', centro: '#d84848', gimnasio: '#7a4aa8', gimnasio2: '#7a6a5a', gimnasio3: '#3f8a3a', gimnasio4: '#3a7ab0', gimnasio5: '#2a2040', gimnasio6: '#c83a3a', gimnasio7: '#e06a20', gimnasio8: '#3a3a8a', gimnasioLiga: '#5a9ad8', adobe: '#9a6a3a',
+  const TECHOS = { lab: '#4f7fa8', casa2: '#3f8f6f', centro: '#d84848', gimnasio: '#7a4aa8', gimnasio2: '#7a6a5a', gimnasio3: '#3f8a3a', gimnasio4: '#3a7ab0', gimnasio5: '#2a2040', gimnasio6: '#c83a3a', gimnasio7: '#e06a20', gimnasio8: '#3a3a8a', gimnasioLiga: '#5a9ad8', adobe: '#9a6a3a', mansion: '#3a2a4a',
     // templos de los guardianes de las gemas: techo del color de cada clan
     templo_mente: '#c030a0', templo_alma: '#8a4ae0', templo_poder: '#c02828', templo_realidad: '#2a1a2a', templo_espacio: '#2a5ac8', templo_tiempo: '#b08a30' };
   const tc = TECHOS[tipo] || '#c8553a';
@@ -576,6 +635,16 @@ function crearEdificio(tipo, w, h, puerta) {
   }
   R(0, 0, ancho, 2, tono(tc, 1.25));
   R(0, techoH - 2, ancho, 2, tono(tc, 0.6));
+  if (tipo === 'mansion') {
+    // MANSIÓN EMBRUJADA: dos torrecitas, ventanas con luz amarilla (algunas rotas) y un murciélago
+    R(4, 0, 10, techoH, tono(tc, 0.8)); R(ancho - 14, 0, 10, techoH, tono(tc, 0.8));
+    for (const tx of [9, ancho - 9]) { x.fillStyle = tono(tc, 0.7); x.beginPath(); x.moveTo(tx - 7, 6); x.lineTo(tx, -6); x.lineTo(tx + 7, 6); x.fill(); }
+    for (let i = 0; i < w; i++) if (i !== puerta) {
+      const vx = i * 16 + 4, vy = techoH + 3;
+      R(vx, vy, 8, 9, '#2a2030'); R(vx + 1, vy + 1, 6, 7, (i * 7) % 3 ? '#f0d060' : '#3a3048'); R(vx + 4, vy, 1, 9, '#2a2030'); R(vx, vy + 4, 8, 1, '#2a2030');
+    }
+    R(ancho / 2 - 5, 8, 2, 1, '#101010'); R(ancho / 2 - 3, 7, 6, 2, '#101010'); R(ancho / 2 + 3, 8, 2, 1, '#101010'); // murciélago
+  }
   if (tipo === 'lab') { R(ancho / 2 - 6, 6, 12, 10, '#f8f8f8'); R(ancho / 2 - 1, 8, 2, 6, '#40a050'); R(ancho / 2 - 4, 10, 8, 2, '#40a050'); }
   else if (tipo === 'centro') {
     // Cartel del CEMIC: cruz roja sobre fondo blanco
