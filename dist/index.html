@@ -3022,7 +3022,10 @@ const ESPECIES = {
 };
 
 // ===== Criaturas individuales =====
-function expPara(nivel) { return nivel * nivel * nivel; }
+// Niveles hasta 500 (pedido de Felipe, 05/12/2026: la Liga de las Malvinas llega al nivel 500).
+// Hasta el 100 es como siempre (nivel al cubo). Después, cada nivel cuesta 4.000 puntos más: así se puede subir.
+const NIVEL_MAX = 500;
+function expPara(nivel) { return nivel <= 100 ? nivel * nivel * nivel : 1000000 + (nivel - 100) * 4000; }
 function recalcular(m) {
   const b = ESPECIES[m.id].base, L = m.nivel;
   m.psMax = Math.floor(2 * b.ps * L / 100) + L + 10;
@@ -11529,6 +11532,340 @@ const CUEVA_MAGICA = [
     ['rio_parana', 'caramelo', 1], ['golfo_nuevo', 'megaBoleadora', 3], ['canal_beagle', 'caramelo', 1]]
     .forEach(([mapa, obj, n], i) => ITEMS_SUELO.push({ id: 'suelo' + (base + i), mapa, obj, n }));
 }
+
+// =====================================================================================
+// ===== EL POST-GAME (pedido de Felipe, 05/12/2026) =====
+// 1) LA ILUSIÓN: al salir del Salón de la Fama, los seis jefes de los clanes esperan a Felipe en el
+//    Obelisco. Cuentan que REGIOHM, antes de calmarse, soltó un último ataque (el ECO DEL TITÁN) que
+//    devastó toda la Argentina, y que ILUSIÓN (la jefa del Clan Realidad) lo tapó con una ilusión.
+//    La ilusión se rompe: todo se ve gris y con ceniza, y las criaturas salvajes están alteradas (nv 95-110).
+// 2) LA RESTAURACIÓN: en cada una de las 8 regiones, al lado del gimnasio, quedó un ECO DEL TITÁN con la
+//    forma del líder (nv 100 a 145). Al ganarle, la región vuelve a tener colores y el líder premia a Felipe.
+//    Con las 8 regiones de vuelta, en el Obelisco se hace la ceremonia final y se restaura Buenos Aires.
+// 3) LA LIGA MAYOR DE LAS MALVINAS: el PROFESOR AUSTRAL contrata a Felipe. En PUERTO ARGENTINO está el
+//    Estadio de la Liga Mayor: 8 entrenadores con equipos IMPREDECIBLES (cambian cada vez), de nivel 150
+//    a 500. Para entrenar está la TURBERA DE LAS ISLAS (salvajes nv 150-350). Los niveles ahora llegan a 500.
+// 4) EL FIN: al ganarle al último, aparecen los créditos y termina el juego (se puede seguir jugando).
+// =====================================================================================
+const ZONAS_POST = [
+  { region: 'la PAMPA y CUYO', lider: 'LUNA', pal: 'luna', pueblo: 'vallefertil',
+    mapas: ['pueblo', 'pampa', 'serrana', 'sierras', 'travesia', 'vallefertil', 'quebrada', 'camino_mente', 'banado', 'pantano'],
+    equipo: ['condorito', 'grandfae', 'espectradraco', 'pumentor', 'espejonte'] },
+  { region: 'el NOROESTE', lider: 'ROCÍO', pal: 'rocio', pueblo: 'tafi',
+    mapas: ['talampaya', 'calchaqui', 'tafi', 'quilmes'],
+    equipo: ['rocantour', 'gargorrupt', 'wandacoloso', 'morenacoloso', 'micalonco'] },
+  { region: 'el NORTE, el CHACO, el LITORAL y MISIONES', lider: 'TALA', pal: 'tala', pueblo: 'puerto',
+    mapas: ['ruta4', 'calilegua', 'ruta5', 'tilcara', 'ruta6', 'susques', 'monte', 'camino_alma', 'chaco', 'ruta2', 'villa', 'ruta3', 'minas', 'puerto', 'mocona', 'camino_poder', 'cueva_magica', 'rio_parana'],
+    equipo: ['totorarca', 'anahisa', 'cuison', 'piquillonco', 'rodcardo'] },
+  { region: 'la PATAGONIA NORTE', lider: 'NIEVE', pal: 'nieve', pueblo: 'bariloche',
+    mapas: ['caldenal', 'estepa', 'bariloche', 'camino_realidad'],
+    equipo: ['glacivenom', 'morenacoloso', 'nevulon', 'glaciperador', 'nevukhan'] },
+  { region: 'RÍO NEGRO', lider: 'SOMBRA', pal: 'sombra', pueblo: 'somuncura',
+    mapas: ['ruta13', 'elbolson', 'ruta14', 'jacobacci', 'ruta15', 'somuncura', 'nahuel', 'camino_espacio', 'camino_tiempo', 'jardin_mansion'],
+    equipo: ['wraithfae', 'cobijoso', 'yaguaraba', 'umbratail', 'umbracor', 'andespectro'] },
+  { region: 'la COSTA PATAGÓNICA y TIERRA DEL FUEGO', lider: 'MAREA', pal: 'marea', pueblo: 'ushuaia',
+    mapas: ['ruta16', 'madryn', 'ruta17', 'gallegos', 'ruta18', 'ushuaia', 'glaciar', 'golfo_nuevo', 'canal_beagle'],
+    equipo: ['totorarca', 'glaciorka', 'azularza', 'glyptopampa', 'iberadraco', 'iberaxolot'] },
+  { region: 'CATAMARCA', lider: 'CENIZA', pal: 'ceniza', pueblo: 'ojos',
+    mapas: ['catamarca', 'ruta19', 'belen', 'ruta20', 'fiambala', 'ruta21', 'ojos', 'pomez'],
+    equipo: ['piquillonco', 'submaringer', 'zorzaliente', 'turborush', 'ignidraxx', 'braspuma'] },
+  { region: 'la CORDILLERA y el ACONCAGUA', lider: 'CUMBRE', pal: 'cumbre', pueblo: 'plaza',
+    mapas: ['ruta22', 'rodeo', 'ruta23', 'uspallata', 'ruta24', 'plaza', 'cima'],
+    equipo: ['noxidragon', 'ironboulder', 'iberadraco', 'ignidraxx', 'latigacer', 'pampadon'] },
+];
+const ZONA_BA = ['victoria1', 'victoria2', 'victoria3', 'victoria4', 'victoria5', 'buenosaires'];
+const ZONA_DE_MAPA = {};
+ZONAS_POST.forEach((z, k) => z.mapas.forEach(id => { ZONA_DE_MAPA[id] = k; }));
+ZONA_BA.forEach(id => { ZONA_DE_MAPA[id] = 'ba'; });
+function devastado(id) {
+  if (!S.flags.devastado || S.flags.argentinaRestaurada) return false;
+  const z = ZONA_DE_MAPA[id];
+  if (z === undefined) return false;
+  if (z === 'ba') return true;
+  return !(S.flags.restaurada || {})[z];
+}
+function regionesRestauradas() { return ZONAS_POST.filter((z, k) => (S.flags.restaurada || {})[k]).length; }
+
+// El mundo devastado: sin color, oscuro y con ceniza que cae
+function dibujarDevastacion() {
+  b.save();
+  b.globalCompositeOperation = 'saturation'; b.fillStyle = 'rgba(128,128,128,0.85)'; b.fillRect(0, 0, W, H);
+  b.globalCompositeOperation = 'multiply'; b.fillStyle = '#9a92a0'; b.fillRect(0, 0, W, H);
+  b.restore();
+  b.fillStyle = 'rgba(70,60,70,0.55)';
+  for (let i = 0; i < 40; i++) {
+    const x = (i * 37 + Math.round(Math.sin((tick + i * 29) / 23) * 6) + tick * 0.3) % W, y = (i * 53 + tick * (0.4 + (i % 3) * 0.15)) % H;
+    b.fillRect(Math.round(x), Math.round(y), 1 + (i % 2), 1 + (i % 2));
+  }
+}
+
+// ---------- 1) LA ILUSIÓN se rompe ----------
+const JEFES_BA = [['mente', 8, 7], ['alma', 9, 7], ['poder', 10, 7], ['realidad', 13, 7], ['espacio', 14, 7], ['tiempo', 15, 7]];
+MAPAS.buenosaires.npcs.push(...JEFES_BA.map(([k, x, y]) => ({
+  id: 'post_jefe_' + k, x, y, dir: 1, pal: PAL[CLANES[k].palJefe],
+  visible: () => !!S.flags.jefesEnBA,
+  hablar: async () => {
+    if (S.flags.argentinaRestaurada) await decir(`${CLANES[k].jefe}: Gracias, Felipe. Ahora el ${CLANES[k].nombre} cuida la Argentina en vez de romperla.`);
+    else await decir(`${CLANES[k].jefe}: Cada ECO DEL TITÁN está al lado de un GIMNASIO. ¡Restauradas: ${regionesRestauradas()} de 8!`);
+  },
+})));
+async function escenaIlusion() {
+  S.flags.jefesEnBA = true;
+  await esperar(20);
+  await decir('CÓRTEX: ¡Felipe, esperá! Los seis clanes tenemos que contarte algo... algo terrible.');
+  await decir('MAZO: Cuando le ganaste a REGIOHM en la cumbre, antes de calmarse soltó un último ataque: el ECO DEL TITÁN.');
+  await decir('ÁNIMA: Esa onda recorrió todo el país. Los bosques se secaron, los ríos se apagaron, las ciudades quedaron grises...');
+  await decir('ILUSIÓN: Para que nadie se asustara durante la Liga, yo tapé TODA la Argentina con una ILUSIÓN gigante.');
+  await decir('ILUSIÓN: Pero ya no la puedo sostener... ¡Mirá!');
+  for (let i = 0; i < 4; i++) { ui.flash = 1; await esperar(3); ui.flash = 0; await esperar(4); }
+  S.flags.devastado = true; S.flags.postgame = 1; S.flags.restaurada = S.flags.restaurada || {};
+  await esperar(20);
+  await decir('¡La ilusión se rompió! Todo está gris, sin vida, y cae ceniza del cielo...');
+  await decir('COMETA: En cada una de las 8 regiones quedó un ECO DEL TITÁN. Se esconde al lado del GIMNASIO y tiene la forma del líder.');
+  await decir('CLEPSIDRA: Las criaturas salvajes también cambiaron: están alteradas y mucho más fuertes. ¡Cuidado!');
+  await decir('CÓRTEX: Si vencés al ECO de una región, la tierra vuelve a la vida. Hay que restaurar la Argentina de pies a cabeza.');
+  await decir('ÁNIMA: Nosotros esperamos acá, en el Obelisco. ¡Volvé cuando las 8 regiones tengan sus colores!');
+  guardar();
+}
+// Le pasa a quien sale campeón (también a las partidas que ya eran campeonas)
+MAPAS.buenosaires.disparadores = [...(MAPAS.buenosaires.disparadores || []), {
+  prueba: () => S.flags.campeon && !S.flags.postgame,
+  accion: () => escenaIlusion(),
+}, {
+  prueba: () => S.flags.postgame === 1 && regionesRestauradas() === 8 && !S.flags.argentinaRestaurada,
+  accion: () => escenaRestauracionFinal(),
+}];
+
+// ---------- 2) Los ECOS DEL TITÁN, al lado de cada gimnasio ----------
+const PISABLE_POST = new Set(['.', ',', '=', 'F', '_', '-', 'u', 'w', ':', 'v', 'm', 'r', 'h', 'q']);
+function lugarParaEco(m) {
+  const puerta = m.salidas.find(s => s.a.startsWith('gimnasio')); // la puerta del gimnasio (en Tafí es la entrada de La Salamanca)
+  const dx = puerta.x, dy = puerta.y;
+  const ocupado = (x, y) => (m.npcs || []).some(n => n.x === x && n.y === y) || (m.salidas || []).some(s => s.x === x && s.y === y) ||
+    m.edificios.some(e => x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h);
+  for (const [a, c] of [[2, 1], [-2, 1], [2, 2], [-2, 2], [3, 1], [-3, 1], [3, 2], [-3, 2], [1, 3], [-1, 3]]) {
+    const x = dx + a, y = dy + c;
+    if (m.grilla[y] && PISABLE_POST.has(m.grilla[y][x]) && !ocupado(x, y)) return [x, y];
+  }
+  return [dx + 2, dy + 1];
+}
+const palEco = p => ({ ...p, id: 'eco_' + p.id, piel: '#6a5a7a', pelo: '#201828', remera: '#2a2236', pant: '#18121e', ...(p.gorra ? { gorra: '#2a2030' } : {}), ...(p.raya ? { raya: '#e03050' } : {}) });
+ZONAS_POST.forEach((z, k) => {
+  const m = MAPAS[z.pueblo], [x, y] = lugarParaEco(m);
+  m.npcs = m.npcs || [];
+  m.npcs.push({
+    id: 'eco_' + k, x, y, dir: 0, pal: palEco(PAL[z.pal]),
+    visible: () => !!S.flags.devastado && !(S.flags.restaurada || {})[k],
+    hablar: async () => {
+      if (!S.equipo.some(c => c.ps > 0)) { await decir('Tus criaturas no tienen energía. ¡Curalas primero!'); return; }
+      await decir(`Una sombra con la forma de ${z.lider} te mira con ojos rojos. Es el ECO DEL TITÁN de ${z.region}.`);
+      await decir(`ECO DE ${z.lider}: ...TODO... SE QUEDA... GRIS...`);
+      const base = 100 + 6 * k;
+      const equipo = z.equipo.map((id, i) => [id, base + Math.min(3, Math.floor(i * 3 / (z.equipo.length - 1)))]);
+      const r = await batalla({ entrenador: { nombre: 'ECO DE ' + z.lider, pal: palEco(PAL[z.pal]), equipo } });
+      if (r !== 'gana') return;
+      for (let i = 0; i < 3; i++) { ui.flash = 1; await esperar(3); ui.flash = 0; await esperar(3); }
+      S.flags.restaurada = S.flags.restaurada || {};
+      S.flags.restaurada[k] = true;
+      await decir(`¡El ECO se deshizo en luz! ¡Los colores vuelven a ${z.region}!`);
+      await decir(`LÍDER ${z.lider}: ¡Felipe! Sabía que ibas a venir. Gracias por devolverle la vida a mi región.`);
+      for (const [obj, n] of Object.entries({ caramelo: 3, revivir: 2, megaBoleadora: 3 })) {
+        S.bolsa[obj] = (S.bolsa[obj] || 0) + n;
+        await decir(`¡Felipe recibió ${n} ${OBJETOS[obj].nombre}!`);
+      }
+      const n = regionesRestauradas();
+      await decir(n === 8 ? '¡Las OCHO regiones están restauradas! Los clanes te esperan en el OBELISCO de Buenos Aires.' : `Regiones restauradas: ${n} de 8.`);
+      guardar();
+    },
+  });
+});
+// La ceremonia final en el Obelisco
+async function escenaRestauracionFinal() {
+  await decir('CÓRTEX: ¡Felipe! ¡Lo lograste! Las ocho regiones volvieron a la vida.');
+  await decir('ILUSIÓN: Solo falta Buenos Aires... y para eso necesitamos las seis gemas juntas.');
+  await decir('Los seis jefes levantan sus manos. Las luces de las seis gemas suben al cielo, sobre el OBELISCO...');
+  for (let i = 0; i < 6; i++) { ui.flash = 1; await esperar(2); ui.flash = 0; await esperar(5); }
+  await decir('Desde muy lejos, desde la cumbre del Aconcagua, llega una voz tranquila: es REGIOHM.');
+  await decir('REGIOHM: ...PERDÓN... EL ECO FUE MÍO... YO LO DESHAGO...');
+  for (let i = 0; i < 4; i++) { ui.flash = 1; await esperar(4); ui.flash = 0; await esperar(4); }
+  S.flags.argentinaRestaurada = true; S.flags.postgame = 2;
+  await esperar(20);
+  await decir('¡Toda la ARGENTINA está restaurada! El cielo se ve celeste otra vez y la gente sale a festejar a la calle.');
+  await decir('MAZO: Desde hoy los clanes no buscan más poder. Vamos a cuidar los templos y a los Regis.');
+  await decir('Alguien se acerca entre la gente... Es un señor con un sobretodo largo y un sombrero de marinero.');
+  guardar();
+}
+
+// ---------- 3) El PROFESOR AUSTRAL y la LIGA MAYOR DE LAS MALVINAS ----------
+PAL.austral = { id: 'austral', piel: '#e8c0a0', pelo: '#d8d8d8', barba: '#e8e8e8', sombrero: '#1a2a4a', remera: '#2a3a5a', raya: '#d8b040', pant: '#1a1a2a' };
+MAPAS.buenosaires.npcs.push({
+  id: 'profesor_austral', x: 13, y: 16, dir: 2, pal: PAL.austral,
+  visible: () => !!S.flags.argentinaRestaurada,
+  hablar: async () => {
+    if (!S.flags.contratoMalvinas) {
+      await decir('PROFESOR AUSTRAL: ¡Así que vos sos Felipe! Ganaste la Liga Criolla y restauraste el país entero. Impresionante.');
+      await decir('PROFESOR AUSTRAL: Soy el PROFESOR AUSTRAL. Vengo de las ISLAS MALVINAS, donde está la LIGA MAYOR.');
+      await decir('PROFESOR AUSTRAL: Allá pelean los mejores entrenadores, con EQUIPOS IMPREDECIBLES: nunca sabés qué van a sacar.');
+      await decir('PROFESOR AUSTRAL: Y sus criaturas llegan a niveles que nadie vio: ¡más allá del 100, hasta el nivel 500!');
+      if (!(await siNo('PROFESOR AUSTRAL: Te quiero contratar para la LIGA MAYOR. ¿Aceptás?'))) { await decir('PROFESOR AUSTRAL: Pensalo. Te espero acá.'); return; }
+      S.flags.contratoMalvinas = true;
+      await decir('¡Felipe firmó el contrato de la LIGA MAYOR DE LAS MALVINAS!');
+      await decir('PROFESOR AUSTRAL: Ojo: ahora tus criaturas pueden pasar el nivel 100. Entrenalas en la TURBERA DE LAS ISLAS.');
+      guardar();
+    }
+    if (await siNo('PROFESOR AUSTRAL: ¿Viajamos a las ISLAS MALVINAS?')) await viajar({ a: 'malvinas', ax: 12, ay: 18, dir: 1 });
+  },
+});
+// PUERTO ARGENTINO (el pueblo de las islas)
+MAPAS.malvinas = {
+  nombre: 'PUERTO ARGENTINO · ISLAS MALVINAS', exterior: true,
+  grilla: MAPAS.ushuaia.grilla.map(f => f.map(c => (c === 'N' ? 'R' : c === 'h' ? 'j' : c))),
+  edificios: [
+    { x: 3, y: 5, w: 5, h: 4, tipo: 'centro', puerta: 2, abre: true },
+    { x: 14, y: 4, w: 7, h: 5, tipo: 'gimnasioLiga', puerta: 3, abre: true },
+    { x: 3, y: 13, w: 5, h: 4, tipo: 'casa2', puerta: 2, abre: false },
+  ],
+  salidas: [
+    { x: 10, y: 0, a: 'turbera', ax: 10, ay: 30, dir: 1 },
+    { x: 11, y: 0, a: 'turbera', ax: 11, ay: 30, dir: 1 },
+    { x: 5, y: 8, a: 'centroM', ax: 4, ay: 6, dir: 1 },
+    { x: 17, y: 8, a: 'ligaMayor', ax: 6, ay: 10, dir: 1 },
+  ],
+  carteles: {
+    '12,1': 'Al NORTE: la TURBERA DE LAS ISLAS. Criaturas salvajes de nivel 150 a 350.',
+    '8,9': 'PUERTO ARGENTINO. Islas Malvinas, en el mar del sur.',
+    '19,9': 'ESTADIO DE LA LIGA MAYOR. Ocho entrenadores. Equipos impredecibles. Hasta el nivel 500.',
+    '4,20': 'Cuidado con el viento: ¡acá sopla fuerte todo el año!',
+  },
+  encuentrosAgua: { lista: [['hidrotitan', 8], ['glaciorka', 8], ['abismantis', 7], ['geyserdrake', 6], ['iberadraco', 5]], min: 150, max: 300 },
+  npcs: [
+    { id: 'austral_malvinas', x: 12, y: 18, dir: 0, pal: PAL.austral,
+      hablar: async () => {
+        if (S.flags.campeonMayor) await decir('PROFESOR AUSTRAL: ¡El CAMPEÓN de la LIGA MAYOR! Las islas te saludan, Felipe.');
+        else await decir('PROFESOR AUSTRAL: El ESTADIO está a la derecha. Entrená en la TURBERA si te hace falta: ¡el último llega al nivel 500!');
+        if (await siNo('PROFESOR AUSTRAL: ¿Volvemos a BUENOS AIRES?')) await viajar({ a: 'buenosaires', ax: 13, ay: 17, dir: 0 });
+      } },
+    { id: 'pinguinera', x: 7, y: 18, dir: 0, pal: PAL.chica,
+      hablar: async () => { await decir('PINGÜINERA: En la LIGA MAYOR nadie sabe qué criaturas van a sacar. ¡Cada vez es distinto! Llevá un equipo parejo.'); } },
+  ],
+};
+MAPAS.malvinas.grilla[18][12] = '.';
+MAPAS.centroM = crearCentro('malvinas', 5, 9, 'centroM');
+// TURBERA DE LAS ISLAS: para entrenar más allá del nivel 100
+MAPAS.turbera = {
+  nombre: 'TURBERA DE LAS ISLAS', exterior: true,
+  grilla: MAPAS.ruta16.grilla.map(f => f.map(c => (c === 'S' ? '-' : c))),
+  edificios: [],
+  salidas: [{ x: 10, y: 31, a: 'malvinas', ax: 10, ay: 1, dir: 0 }, { x: 11, y: 31, a: 'malvinas', ax: 11, ay: 1, dir: 0 }],
+  carteles: {},
+  encuentros: { lista: [['pinguinoide', 8], ['glaciperador', 6], ['aeronavega', 6], ['hidrotitan', 5], ['espectroferro', 5], ['valquirialuz', 5], ['santuatuga', 5], ['terrabaobab', 5], ['onimusha', 5], ['latigacer', 4], ['nevukhan', 4], ['grandfae', 4]], min: 150, max: 350 },
+  encuentrosAgua: { lista: [['hidrotitan', 8], ['glaciorka', 8], ['abismantis', 7]], min: 160, max: 350 },
+  npcs: [],
+};
+MAPAS.turbera.grilla[0][10] = 'R'; MAPAS.turbera.grilla[0][11] = 'R';
+for (const [x, y] of [[20, 15], [21, 15], [20, 16], [21, 16]]) MAPAS.turbera.grilla[y][x] = 'R';
+LUGAR_GEO_EXTRA.malvinas = [-57.85, -51.69];
+LUGAR_GEO_EXTRA.turbera = [-58.9, -51.75];
+
+// El ESTADIO de la LIGA MAYOR: ocho entrenadores, uno después del otro
+const LIGA_MAYOR = [
+  { nombre: 'VIGÍA ALBA', pal: 'chica', nivel: 150, frase: '¡Desde el faro vi venir tu balsa! A ver qué trae el campeón de la Liga Criolla.' },
+  { nombre: 'PESCADOR TORMENTA', pal: 'beto', nivel: 200, frase: 'En estas islas el mar no avisa. ¡Mis criaturas tampoco!' },
+  { nombre: 'PINGÜINERA SOL', pal: 'chica', nivel: 250, frase: 'Los pingüinos me enseñaron a no rendirme nunca. ¡Vamos!' },
+  { nombre: 'FARERO ÍTALO', pal: 'abuelo', nivel: 300, frase: 'Treinta años cuidando el faro. Y treinta años ganando batallas.' },
+  { nombre: 'NÁUFRAGA LUZ', pal: 'mama', nivel: 350, frase: 'Llegué a las islas en una tormenta. Desde entonces, nadie me gana.' },
+  { nombre: 'CAPITÁN BRUMA', pal: 'abuelo', nivel: 400, frase: '¡Niebla en el puerto! No vas a ver venir a mis criaturas.' },
+  { nombre: 'ALBATROS', pal: 'tomi', nivel: 450, frase: 'Vuelo de isla en isla buscando rivales. Por fin uno de verdad.' },
+  { nombre: 'PROFESOR AUSTRAL', pal: 'austral', nivel: 500, frase: '¡Sorpresa! El último de la LIGA MAYOR soy yo. Te contraté para esto: ¡mostrame todo!' },
+];
+// Equipos impredecibles: seis criaturas al azar (no legendarias), cada vez que peleás
+function equipoImpredecible(nivel) {
+  const ids = Object.keys(ESPECIES).filter(id => (ESPECIES[id].captura || 255) > 25);
+  const eq = [];
+  while (eq.length < 6) {
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    if (!eq.some(e => e[0] === id)) eq.push([id, Math.min(500, nivel - 5 + eq.length)]);
+  }
+  eq[5][1] = nivel;
+  return eq;
+}
+const LIGA_MAYOR_GRILLA = [
+  '#############',
+  '#k_________p#',
+  '#___________#',
+  '#___________#',
+  '#___vvvvv___#',
+  '#___vvvvv___#',
+  '#___________#',
+  '#p_________p#',
+  '#___________#',
+  '#___________#',
+  '#___________#',
+  '######m######',
+];
+MAPAS.ligaMayor = {
+  nombre: 'ESTADIO DE LA LIGA MAYOR', grilla: desdeTexto(LIGA_MAYOR_GRILLA), edificios: [],
+  salidas: [{ x: 6, y: 11, a: 'malvinas', ax: 17, ay: 9, dir: 0 }],
+  objetos: { k: 'Trofeos de la LIGA MAYOR. Uno tiene forma de pingüino.', p: 'Una planta de las islas, chiquita y dura.' },
+  npcs: LIGA_MAYOR.map((o, i) => {
+    const [x, y] = [[2, 2], [4, 2], [6, 2], [8, 2], [10, 2], [3, 6], [6, 6], [9, 6]][i];
+    return {
+      id: 'mayor_' + i, x, y, dir: 0, pal: PAL[o.pal],
+      hablar: async () => {
+        if (i > 0 && !S.flags['mayor_' + (i - 1)]) { await decir(`${o.nombre}: Primero ganale a ${LIGA_MAYOR[i - 1].nombre}. En la LIGA MAYOR se pelea en orden.`); return; }
+        if (S.flags['mayor_' + i] && i < 7) { await decir(`${o.nombre}: Me ganaste. ¡Seguí con ${LIGA_MAYOR[i + 1].nombre}!`); return; }
+        if (!S.equipo.some(c => c.ps > 0)) { await decir('Tus criaturas no tienen energía. ¡Curalas en el CEMIC!'); return; }
+        await decir(`${o.nombre}: ${o.frase}`);
+        await decir(`(Equipo impredecible · nivel ${o.nivel})`);
+        const r = await batalla({ entrenador: { nombre: (i === 7 ? '' : 'LIGA MAYOR ') + o.nombre, pal: PAL[o.pal], equipo: equipoImpredecible(o.nivel) } });
+        if (r !== 'gana') return;
+        const primera = !S.flags['mayor_' + i];
+        S.flags['mayor_' + i] = true;
+        guardar();
+        if (i < 7) { await decir(`${o.nombre}: ¡Qué batalla! Te espera ${LIGA_MAYOR[i + 1].nombre}.`); return; }
+        await decir('PROFESOR AUSTRAL: ...Increíble. Les ganaste a los ocho de la LIGA MAYOR.');
+        await decir('PROFESOR AUSTRAL: Felipe, sos el CAMPEÓN DE LA LIGA MAYOR DE LAS MALVINAS. ¡El mejor entrenador de todos!');
+        if (primera || !S.flags.campeonMayor) { S.flags.campeonMayor = true; guardar(); await creditos(); }
+      },
+    };
+  }),
+};
+
+// ---------- 4) EL FIN: créditos ----------
+const LINEAS_CREDITOS = [
+  'CRIATURAS CRIOLLAS', '', 'FELIPE ES EL CAMPEÓN', '',
+  '★ Las 8 insignias', 'LUNA · ROCÍO · TALA · NIEVE', 'SOMBRA · MAREA · CENIZA · CUMBRE', '',
+  '★ Los 6 clanes', 'MENTE · ALMA · PODER', 'REALIDAD · ESPACIO · TIEMPO', '',
+  '★ REGIOHM, el titán del Aconcagua', '', '★ La LIGA CRIOLLA', 'y TOMI, el octavo Alto Mando', '',
+  '★ La ARGENTINA restaurada', 'de pies a cabeza', '', '★ La LIGA MAYOR de las MALVINAS', '',
+  'Idea y criaturas: FELIPE', 'Criaturas y gimnasios: FELIPE y POLY', 'Programado con CLAUDE', '',
+  '¡Gracias por jugar!', '', '', 'FIN',
+];
+async function creditos() {
+  await fundido(1, 20);
+  ui.creditos = { t: 0 };
+  ui.fundido = 0; // los créditos tapan todo con su propio fondo
+  const total = LINEAS_CREDITOS.length * 16 + H + 40;
+  while (ui.creditos.t < total) { ui.creditos.t += pressed.a || held.b ? 3 : 0.5; await esperar(1); }
+  await esperar(60);
+  ui.fundido = 1;
+  ui.creditos = null;
+  await fundido(0, 20);
+  await decir('Fin... ¿o no? Podés seguir jugando: la LIGA MAYOR siempre tiene equipos nuevos, y quedan criaturas por atrapar.');
+}
+function dibujarCreditos() {
+  sc.fillStyle = '#0a0a18'; sc.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) { sc.fillStyle = i % 3 ? '#404060' : '#8080a8'; sc.fillRect((i * 61) % W, (i * 37 + Math.floor(tick / 4)) % H, 1, 1); }
+  LINEAS_CREDITOS.forEach((l, i) => {
+    const y = H + 10 + i * 16 - ui.creditos.t;
+    if (y < -10 || y > H + 10) return;
+    const grande = l === 'CRIATURAS CRIOLLAS' || l === 'FIN';
+    txt(l, W / 2, y, { t: grande ? 10 : 6, al: 'center', c: l.startsWith('★') ? '#f8d030' : '#ffffff' });
+  });
+}
+// Viajes con el PROFESOR AUSTRAL (los lee tools/verificar.js para saber que se llega)
+MAPAS.buenosaires.vuelos = [...(MAPAS.buenosaires.vuelos || []), 'malvinas'];
+MAPAS.malvinas.vuelos = ['buenosaires'];
 </script>
 <script>
 // ===== musica.js =====
@@ -12389,6 +12726,7 @@ function elegirEspecie(enc) {
   let r = Math.random() * total, id = enc.lista[0][0];
   for (const [e, p] of enc.lista) { if ((r -= p) < 0) { id = e; break; } }
   const e = { id, nivel: enc.min + Math.floor(Math.random() * (enc.max - enc.min + 1)) };
+  if (typeof devastado === 'function' && devastado(S.mapa)) e.nivel = Math.max(e.nivel, 95 + Math.floor(Math.random() * 16)); // el ECO DEL TITÁN las volvió más fuertes
   return typeof anomaliaEspecie === 'function' ? anomaliaEspecie(e) : e; // las anomalías de los templos cambian las criaturas
 }
 function aparecerSalvaje(m, lejos) {
@@ -12634,7 +12972,7 @@ async function usarCaramelo(obj) {
   const idx = await pantallaEquipo({ modo: 'usar', msg: '¿A quién le das el CARAMELO RARO?' });
   if (idx < 0) return;
   const m = S.equipo[idx];
-  if (m.nivel >= 100) { await decir(`${nombreDe(m)} ya está en el nivel 100. ¡No puede subir más!`); return; }
+  if (m.nivel >= NIVEL_MAX) { await decir(`${nombreDe(m)} ya está en el nivel ${NIVEL_MAX}. ¡No puede subir más!`); return; }
   S.bolsa[obj]--;
   await decir(`¡${nombreDe(m)} se comió el CARAMELO RARO! ¡Qué rico!`);
   m.exp = Math.max(m.exp, expPara(m.nivel + 1));
@@ -13220,7 +13558,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MANSIÓN Y RUTAS DE AGUA · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN POST-GAME Y MALVINAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -13949,7 +14287,7 @@ async function darExp() {
   if (!m || m.ps <= 0) return;
   const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE)));
   await sumarExp(m, gana, true);
-  const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < 100);
+  const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < NIVEL_MAX);
   if (resto.length) {
     const parte = Math.max(1, Math.floor(gana * REPARTO_EXP));
     await decir(`¡El resto del equipo ganó ${parte} puntos de experiencia!`);
@@ -13959,7 +14297,7 @@ async function darExp() {
 async function sumarExp(m, gana, peleando) {
   m.exp += gana;
   if (peleando) await decir(`¡${nombreDe(m)} ganó ${gana} puntos de experiencia!`);
-  while (m.nivel < 100 && m.exp >= expPara(m.nivel + 1)) {
+  while (m.nivel < NIVEL_MAX && m.exp >= expPara(m.nivel + 1)) {
     const antes = m.psMax;
     m.nivel++;
     recalcular(m);
@@ -14197,6 +14535,7 @@ function dibujar() {
   else if (S.escena === 'batalla' && bt) dibujarBatalla();
   else if (S.escena === 'evo') dibujarEvo();
   else { b.fillStyle = '#000'; b.fillRect(0, 0, W, H); }
+  if (S.escena === 'mundo' && typeof devastado === 'function' && devastado(S.mapa)) dibujarDevastacion();
   if (ui.flash) { b.fillStyle = '#ffffff'; b.fillRect(0, 0, W, H); }
   sc.setTransform(1, 0, 0, 1, 0, 0);
   sc.imageSmoothingEnabled = false;
@@ -14204,6 +14543,7 @@ function dibujar() {
   sc.setTransform(ESC, 0, 0, ESC, 0, 0);
   sc.imageSmoothingEnabled = false;
   if (S.escena === 'mundo') { pintarCapa(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
+  if (ui.creditos) dibujarCreditos();
   if (S.escena === 'titulo') uiTitulo();
   if (S.escena === 'batalla') uiBatalla();
   if (S.escena === 'mundo' && ui.raid) textosRaid();

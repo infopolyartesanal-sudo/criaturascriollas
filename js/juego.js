@@ -505,6 +505,7 @@ function elegirEspecie(enc) {
   let r = Math.random() * total, id = enc.lista[0][0];
   for (const [e, p] of enc.lista) { if ((r -= p) < 0) { id = e; break; } }
   const e = { id, nivel: enc.min + Math.floor(Math.random() * (enc.max - enc.min + 1)) };
+  if (typeof devastado === 'function' && devastado(S.mapa)) e.nivel = Math.max(e.nivel, 95 + Math.floor(Math.random() * 16)); // el ECO DEL TITÁN las volvió más fuertes
   return typeof anomaliaEspecie === 'function' ? anomaliaEspecie(e) : e; // las anomalías de los templos cambian las criaturas
 }
 function aparecerSalvaje(m, lejos) {
@@ -750,7 +751,7 @@ async function usarCaramelo(obj) {
   const idx = await pantallaEquipo({ modo: 'usar', msg: '¿A quién le das el CARAMELO RARO?' });
   if (idx < 0) return;
   const m = S.equipo[idx];
-  if (m.nivel >= 100) { await decir(`${nombreDe(m)} ya está en el nivel 100. ¡No puede subir más!`); return; }
+  if (m.nivel >= NIVEL_MAX) { await decir(`${nombreDe(m)} ya está en el nivel ${NIVEL_MAX}. ¡No puede subir más!`); return; }
   S.bolsa[obj]--;
   await decir(`¡${nombreDe(m)} se comió el CARAMELO RARO! ¡Qué rico!`);
   m.exp = Math.max(m.exp, expPara(m.nivel + 1));
@@ -1336,7 +1337,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MANSIÓN Y RUTAS DE AGUA · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN POST-GAME Y MALVINAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -2065,7 +2066,7 @@ async function darExp() {
   if (!m || m.ps <= 0) return;
   const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE)));
   await sumarExp(m, gana, true);
-  const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < 100);
+  const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < NIVEL_MAX);
   if (resto.length) {
     const parte = Math.max(1, Math.floor(gana * REPARTO_EXP));
     await decir(`¡El resto del equipo ganó ${parte} puntos de experiencia!`);
@@ -2075,7 +2076,7 @@ async function darExp() {
 async function sumarExp(m, gana, peleando) {
   m.exp += gana;
   if (peleando) await decir(`¡${nombreDe(m)} ganó ${gana} puntos de experiencia!`);
-  while (m.nivel < 100 && m.exp >= expPara(m.nivel + 1)) {
+  while (m.nivel < NIVEL_MAX && m.exp >= expPara(m.nivel + 1)) {
     const antes = m.psMax;
     m.nivel++;
     recalcular(m);
@@ -2313,6 +2314,7 @@ function dibujar() {
   else if (S.escena === 'batalla' && bt) dibujarBatalla();
   else if (S.escena === 'evo') dibujarEvo();
   else { b.fillStyle = '#000'; b.fillRect(0, 0, W, H); }
+  if (S.escena === 'mundo' && typeof devastado === 'function' && devastado(S.mapa)) dibujarDevastacion();
   if (ui.flash) { b.fillStyle = '#ffffff'; b.fillRect(0, 0, W, H); }
   sc.setTransform(1, 0, 0, 1, 0, 0);
   sc.imageSmoothingEnabled = false;
@@ -2320,6 +2322,7 @@ function dibujar() {
   sc.setTransform(ESC, 0, 0, ESC, 0, 0);
   sc.imageSmoothingEnabled = false;
   if (S.escena === 'mundo') { pintarCapa(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
+  if (ui.creditos) dibujarCreditos();
   if (S.escena === 'titulo') uiTitulo();
   if (S.escena === 'batalla') uiBatalla();
   if (S.escena === 'mundo' && ui.raid) textosRaid();

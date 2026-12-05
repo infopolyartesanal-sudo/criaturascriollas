@@ -2190,7 +2190,10 @@ const ESPECIES = {
 };
 
 // ===== Criaturas individuales =====
-function expPara(nivel) { return nivel * nivel * nivel; }
+// Niveles hasta 500 (pedido de Felipe, 05/12/2026: la Liga de las Malvinas llega al nivel 500).
+// Hasta el 100 es como siempre (nivel al cubo). Después, cada nivel cuesta 4.000 puntos más: así se puede subir.
+const NIVEL_MAX = 500;
+function expPara(nivel) { return nivel <= 100 ? nivel * nivel * nivel : 1000000 + (nivel - 100) * 4000; }
 function recalcular(m) {
   const b = ESPECIES[m.id].base, L = m.nivel;
   m.psMax = Math.floor(2 * b.ps * L / 100) + L + 10;
