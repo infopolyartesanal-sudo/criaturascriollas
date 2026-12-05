@@ -128,63 +128,137 @@ function silueta(c, color = '#ffffff') {
 // ===== Personajes humanos (16x16) =====
 // dir: 0 abajo, 1 arriba, 2 izquierda, 3 derecha · frame: 0 parado, 1 y 2 caminando
 const _cacheChar = {};
+// Personajes 16x26 con volumen (pedido de Felipe, 05/12/2026: "parecen levitar, que se vea más 3D").
+// Se pintan píxel por píxel por partes (cabeza, pelo, remera, brazos, piernas, zapatillas) y después:
+//  - luz desde arriba a la izquierda (borde claro) y sombra del lado derecho y abajo,
+//  - contorno oscuro del color de cada parte (no negro),
+//  - caminar en 3 cuadros: quieto, paso con un pie y paso con el otro, con los brazos al revés de las
+//    piernas y el cuerpo que baja un píxel en cada paso (así se ve que pisa).
+// Los pies tocan la fila 24: dibujarPersonaje() los apoya en el piso de la baldosa.
+const CHAR_W = 16, CHAR_H = 26;
 function spriteChar(pal, dir, frame) {
-  const clave = pal.id + '_' + dir + '_' + frame;
+  const clave = pal.id + '_' + dir + '_' + frame + '_v2';
   if (_cacheChar[clave]) return _cacheChar[clave];
   if (dir === 3) {
     const c = espejar(spriteChar(pal, 2, frame));
     _cacheChar[clave] = c;
     return c;
   }
-  const P = [];
-  const OJO = '#202020';
+  const col = [], part = [];
+  for (let y = 0; y < CHAR_H; y++) { col.push(new Array(CHAR_W).fill(null)); part.push(new Array(CHAR_W).fill(null)); }
+  const R = (x, y, w, h, c, p) => {
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      if (yy < 0 || yy >= CHAR_H || xx < 0 || xx >= CHAR_W) continue;
+      col[yy][xx] = c; part[yy][xx] = p;
+    }
+  };
+  const borrar = (x, y) => { if (col[y]) { col[y][x] = null; part[y][x] = null; } };
+  const zap = pal.zapas || '#4a3428';
+  const lejos = c => tono(c, 0.78); // la pierna/brazo de atrás, más oscuro
+  const bj = frame ? 1 : 0;        // al dar el paso el cuerpo baja un píxel
+  const H0 = 2 + bj;               // fila de arriba de la cabeza
+  const T0 = 13 + bj;              // fila de arriba del torso
+  const largo = pal.guardapolvo ? 3 : 0;
+
+  // ---------- Piernas y zapatillas ----------
   if (dir === 0 || dir === 1) {
-    if (pal.peloLargo) P.push(['r', 3.5, 4, 9, dir === 1 ? 7 : 6, pal.pelo]);
-    P.push(['r', 4, 9, 8, pal.guardapolvo ? 5 : 4, pal.remera]);
-    if (pal.raya) P.push(['r', 6, 9, 1, 4, pal.raya, 'c'], ['r', 9, 9, 1, 4, pal.raya, 'c']);
-    P.push(['r', 3, 9, 1, 3, pal.piel], ['r', 12, 9, 1, 3, pal.piel]);
-    if (frame === 0) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
-    else if (frame === 1) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 1, pal.pant]);
-    else P.push(['r', 5, 13, 2, 1, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
-    P.push(['e', 8, 5.5, 4, 4, pal.piel]);
-    if (dir === 1) P.push(['e', 8, 5, 4.3, 4.2, pal.pelo]);
-    if (pal.gorra) {
-      P.push(['e', 8, 3.2, 4.5, 2.6, pal.gorra]);
-      if (dir === 0) P.push(['r', 4, 4.5, 8, 1, tono(pal.gorra, 0.72)], ['r', 4, 5.5, 1, 1.5, pal.pelo], ['r', 11, 5.5, 1, 1.5, pal.pelo]);
-    } else if (pal.boina) {
-      P.push(['e', 8, 2.8, 4.7, 2.2, pal.boina]);
-      if (dir === 0) P.push(['r', 4, 4, 1, 2, pal.pelo], ['r', 11, 4, 1, 2, pal.pelo]);
-    } else if (pal.sombrero) {
-      P.push(['r', 2, 3.5, 12, 1.2, pal.sombrero], ['e', 8, 2.6, 3.6, 2, pal.sombrero]);
-    } else if (dir === 0) {
-      P.push(['e', 8, 3.5, 4.4, 2.6, pal.pelo]);
+    const pierna = (x, alto, abajo, c, cz) => { R(x, 19, 3, alto, c, 'pant' + x); R(x, abajo - 1, 3, 2, cz, 'zap' + x); };
+    if (frame === 0) { pierna(5, 4, 24, pal.pant, zap); pierna(8, 4, 24, pal.pant, zap); }
+    else if (frame === 1) { pierna(5, 2, 22, pal.pant, zap); pierna(8, 4, 24, pal.pant, zap); }
+    else { pierna(5, 4, 24, pal.pant, zap); pierna(8, 2, 22, pal.pant, zap); }
+  } else { // de costado, mirando a la izquierda
+    if (frame === 0) { R(6, 19, 4, 4, pal.pant, 'pant'); R(5, 23, 5, 2, zap, 'zap'); }
+    else {
+      // pierna de adelante (más clara) y de atrás (más oscura); los dos cuadros cambian cuál es cuál
+      const cA = frame === 1 ? pal.pant : lejos(pal.pant), cB = frame === 1 ? lejos(pal.pant) : pal.pant;
+      R(9, 19, 3, 3, cB, 'pantB'); R(10, 21, 3, 2, frame === 1 ? lejos(zap) : zap, 'zapB');
+      R(5, 19, 3, 2, cA, 'pantA'); R(4, 21, 3, 2, cA, 'pantA'); R(2, 23, 4, 2, frame === 1 ? zap : lejos(zap), 'zapA');
     }
-    if (dir === 0) {
-      P.push(['r', 6, 6, 1, 2, OJO], ['r', 9, 6, 1, 2, OJO]);
-      if (pal.barba) P.push(['r', 5, 8, 6, 1.5, pal.barba]);
-    }
-  } else {
-    if (pal.peloLargo) P.push(['r', 8, 4, 4.5, 6, pal.pelo]);
-    P.push(['r', 5, 9, 6, pal.guardapolvo ? 5 : 4, pal.remera]);
-    if (pal.raya) P.push(['r', 8, 9, 1, 4, pal.raya, 'c']);
-    if (frame === 0) P.push(['r', 6, 13, 2, 2, pal.pant], ['r', 8, 13, 2, 2, pal.pant]);
-    else if (frame === 1) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
-    else P.push(['r', 6, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 1, pal.pant]);
-    P.push(['r', 7.5, 9.5, 2, 3, pal.piel]);
-    P.push(['e', 8, 5.5, 4, 4, pal.piel]);
-    if (pal.gorra) {
-      P.push(['e', 8.5, 3.2, 4.4, 2.6, pal.gorra], ['r', 3, 4.5, 5, 1, tono(pal.gorra, 0.72)], ['r', 10, 4.5, 2.5, 4, pal.pelo]);
-    } else if (pal.boina) {
-      P.push(['e', 8.5, 2.8, 4.6, 2.2, pal.boina], ['r', 10, 4, 2.5, 3, pal.pelo]);
-    } else if (pal.sombrero) {
-      P.push(['r', 2, 3.5, 12, 1.2, pal.sombrero], ['e', 8, 2.6, 3.6, 2, pal.sombrero], ['r', 10, 4.5, 2.5, 3, pal.pelo]);
-    } else {
-      P.push(['e', 9, 3.5, 4.2, 2.6, pal.pelo], ['r', 10, 4, 2.5, 4, pal.pelo]);
-    }
-    P.push(['r', 5, 6, 1, 2, OJO]);
-    if (pal.barba) P.push(['r', 4, 8, 4, 1.5, pal.barba]);
   }
-  const c = rasterizar(16, P, { sombra: false });
+  // ---------- Pelo largo (por detrás) ----------
+  if (pal.peloLargo) {
+    if (dir === 2) R(8, H0 + 4, 4, 8, pal.pelo, 'pelo');
+    else R(2, H0 + 4, 12, dir === 1 ? 9 : 8, pal.pelo, 'pelo');
+  }
+  // ---------- Torso ----------
+  if (dir === 0 || dir === 1) {
+    R(4, T0, 8, 6 + largo, pal.remera, 'remera');
+    if (pal.raya) { R(6, T0, 1, 5, pal.raya, 'raya'); R(9, T0, 1, 5, pal.raya, 'raya'); }
+    if (pal.guardapolvo && dir === 0) R(7, T0 + 1, 2, 6 + largo, tono(pal.remera, 0.85), 'remera');
+    R(4, T0 + 5 + largo, 8, 1, tono(pal.pant, 0.8), 'cinto');
+    // brazos (2 px): al caminar, uno va para adelante (mano más abajo) y el otro para atrás
+    const brazo = (x, d) => { R(x, T0, 2, 3 + d, pal.remera, 'manga' + x); R(x, T0 + 3 + d, 2, 2, pal.piel, 'mano' + x); };
+    if (frame === 0) { brazo(2, 0); brazo(12, 0); }
+    else if (frame === 1) { brazo(2, -1); brazo(12, 1); }
+    else { brazo(2, 1); brazo(12, -1); }
+    R(6, T0 - 1, 4, 1, pal.piel, 'cuello');
+  } else {
+    R(5, T0, 6, 6 + largo, pal.remera, 'remera');
+    if (pal.raya) R(8, T0, 1, 5, pal.raya, 'raya');
+    R(5, T0 + 5 + largo, 6, 1, tono(pal.pant, 0.8), 'cinto');
+    R(7, T0 - 1, 3, 1, pal.piel, 'cuello');
+    // el brazo de nuestro lado
+    if (frame === 0) { R(7, T0, 2, 4, pal.remera, 'manga'); R(7, T0 + 4, 2, 2, pal.piel, 'mano'); }
+    else if (frame === 1) { R(8, T0, 2, 3, pal.remera, 'manga'); R(9, T0 + 3, 2, 2, pal.piel, 'mano'); }
+    else { R(6, T0, 2, 3, pal.remera, 'manga'); R(4, T0 + 3, 2, 2, pal.piel, 'mano'); }
+  }
+  // ---------- Cabeza ----------
+  const filasCab = dir === 2
+    ? [[6, 10], [5, 11], [4, 11], [4, 11], [4, 11], [4, 11], [4, 11], [4, 11], [5, 11], [6, 10]]
+    : [[5, 10], [4, 11], [3, 12], [3, 12], [3, 12], [3, 12], [3, 12], [3, 12], [4, 11], [5, 10]];
+  filasCab.forEach(([a, z], i) => R(a, H0 + i, z - a + 1, 1, pal.piel, 'cara'));
+  if (dir === 2) R(3, H0 + 5, 1, 2, pal.piel, 'cara'); // nariz
+  // pelo
+  const pelo = (x, y, w, h) => R(x, y, w, h, pal.pelo, 'pelo');
+  if (dir === 1) { filasCab.forEach(([a, z], i) => { if (i < 9) R(a, H0 + i, z - a + 1, 1, pal.pelo, 'pelo'); }); }
+  else if (dir === 0) { pelo(4, H0, 8, 3); pelo(3, H0 + 2, 1, 4); pelo(12, H0 + 2, 1, 4); pelo(5, H0 + 3, 2, 1); pelo(9, H0 + 3, 2, 1); }
+  else { pelo(5, H0, 7, 3); pelo(9, H0 + 3, 3, 4); pelo(4, H0 + 2, 2, 1); }
+  // sombreros
+  if (pal.gorra) {
+    const g = pal.gorra, gv = tono(g, 0.72);
+    if (dir === 2) { R(5, H0 - 1, 7, 4, g, 'gorra'); borrar(5, H0 - 1); R(1, H0 + 3, 6, 1, gv, 'visera'); }
+    else { R(4, H0 - 1, 8, 4, g, 'gorra'); R(3, H0 + 1, 10, 2, g, 'gorra'); borrar(4, H0 - 1); borrar(11, H0 - 1); if (dir === 0) R(3, H0 + 3, 10, 1, gv, 'visera'); else R(4, H0 + 3, 8, 1, tono(g, 0.85), 'gorra'); }
+    if (pal.raya && dir !== 1) R(dir === 2 ? 8 : 7, H0 - 1, dir === 2 ? 1 : 2, 3, pal.raya, 'raya');
+  } else if (pal.boina) {
+    R(2, H0, 12, 2, pal.boina, 'boina'); R(4, H0 - 1, 8, 1, pal.boina, 'boina');
+  } else if (pal.sombrero) {
+    R(1, H0 + 2, 14, 1, tono(pal.sombrero, 0.8), 'ala'); R(4, H0 - 1, 8, 3, pal.sombrero, 'copa'); R(4, H0 + 1, 8, 1, tono(pal.sombrero, 0.65), 'cinta');
+  }
+  // cara
+  const ojo = '#202028';
+  if (dir === 0) {
+    R(5, H0 + 5, 1, 2, ojo, 'ojo'); R(10, H0 + 5, 1, 2, ojo, 'ojo');
+    R(5, H0 + 5, 1, 1, '#505060', 'ojo'); R(10, H0 + 5, 1, 1, '#505060', 'ojo');
+    R(4, H0 + 7, 1, 1, tono(pal.piel, 0.92), 'cara'); R(11, H0 + 7, 1, 1, tono(pal.piel, 0.92), 'cara');
+    if (pal.barba) R(5, H0 + 7, 6, 2, pal.barba, 'barba'); else R(7, H0 + 8, 2, 1, tono(pal.piel, 0.78), 'boca');
+  } else if (dir === 2) {
+    R(5, H0 + 5, 1, 2, ojo, 'ojo');
+    if (pal.barba) R(4, H0 + 7, 4, 2, pal.barba, 'barba');
+  }
+
+  // ---------- Volumen: luz arriba-izquierda, sombra derecha-abajo, contorno ----------
+  const c = nuevoCanvas(CHAR_W, CHAR_H), x = c.getContext('2d');
+  const img = x.createImageData(CHAR_W, CHAR_H), d = img.data;
+  const lleno = (xx, yy) => yy >= 0 && yy < CHAR_H && xx >= 0 && xx < CHAR_W && col[yy][xx];
+  const mismo = (xx, yy, p) => lleno(xx, yy) && part[yy][xx] === p;
+  const pon = (xx, yy, hex, a = 255) => { const [r, g, bb] = hexRgb(hex), i = (yy * CHAR_W + xx) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = bb; d[i + 3] = a; };
+  for (let yy = 0; yy < CHAR_H; yy++) for (let xx = 0; xx < CHAR_W; xx++) {
+    const cc = col[yy][xx];
+    if (cc) {
+      const p = part[yy][xx];
+      let f = 1;
+      if (p !== 'ojo') {
+        if (!mismo(xx + 1, yy, p) || !mismo(xx, yy + 1, p)) f = 0.8;        // borde derecho/abajo: sombra
+        else if (!mismo(xx - 1, yy, p) || !mismo(xx, yy - 1, p)) f = 1.13;  // borde izquierdo/arriba: luz
+      }
+      pon(xx, yy, f === 1 ? cc : tono(cc, f));
+    } else {
+      // contorno: el color de al lado, bien oscuro
+      const v = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, bb]) => lleno(xx + a, yy + bb)).find(Boolean);
+      if (v) pon(xx, yy, tono(v, 0.38));
+    }
+  }
+  x.putImageData(img, 0, 0);
   _cacheChar[clave] = c;
   return c;
 }

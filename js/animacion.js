@@ -288,7 +288,7 @@ function dibujarBatalla() {
   b.strokeStyle = 'rgba(255,255,255,0.35)'; b.lineWidth = 1;
   b.beginPath(); b.ellipse(176, 63, 46, 9, 0, Math.PI * 1.05, Math.PI * 1.95); b.stroke();
   b.beginPath(); b.ellipse(64, 111, 60, 12, 0, Math.PI * 1.05, Math.PI * 1.95); b.stroke();
-  if (bt.entVis && bt.ent) b.drawImage(spriteChar(bt.ent.pal, 0, 0), 152 + (bt.entDX || 0), 8, 48, 48);
+  if (bt.entVis && bt.ent) { b.fillStyle = 'rgba(20,30,20,0.25)'; b.beginPath(); b.ellipse(176 + (bt.entDX || 0), 61, 14, 3, 0, 0, Math.PI * 2); b.fill(); b.drawImage(spriteChar(bt.ent.pal, 0, 0), 160 + (bt.entDX || 0), 10, 32, 52); }
   if (bt.multi) dibujarMulti();
   else {
     if (bt.rival && bt.rivalVis && !(bt.parp.r > 0 && (bt.parp.r-- >> 1) % 2)) {
@@ -762,4 +762,21 @@ function desplazamientoDialogo() {
   _dlgAntes = hay;
   if (_dlgSube > 0) { _dlgSube--; return (_dlgSube + 1) * 7; }
   return 0;
+}
+
+// Sombras en el piso de árboles y casas: dan sensación de volumen (como si fuera 3D)
+function sombrasMundo(m, x0, y0, x1, y1, cx, cy) {
+  b.fillStyle = 'rgba(20,40,20,0.22)';
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const ch = m.grilla[y][x];
+    if (ch !== 'T' && ch !== 'Y' && ch !== 'C' && ch !== 'A') continue;
+    const abajo = m.grilla[y + 1] && m.grilla[y + 1][x];
+    if (!abajo || 'TYCA#'.includes(abajo)) continue;
+    b.beginPath(); b.ellipse(x * T - cx + 10, (y + 1) * T - cy + 1.5, 7, 2.5, 0, 0, Math.PI * 2); b.fill();
+  }
+  b.fillStyle = 'rgba(10,20,10,0.24)';
+  for (const e of m.edificios || []) {
+    const ex = e.x * T - cx, ey = e.y * T - cy, ew = e.w * T, eh = e.h * T;
+    b.beginPath(); b.moveTo(ex + ew, ey + 8); b.lineTo(ex + ew + 5, ey + 12); b.lineTo(ex + ew + 5, ey + eh + 4); b.lineTo(ex + 5, ey + eh + 4); b.lineTo(ex, ey + eh); b.lineTo(ex + ew, ey + eh); b.closePath(); b.fill();
+  }
 }

@@ -984,7 +984,7 @@ function dibujarTeclado() {
   caja(4, 4, 232, 42, 'info');
   sc.imageSmoothingEnabled = false;
   if (te.sprite) sc.drawImage(spriteCriatura(te.sprite), 8, 6, 36, 36);
-  else sc.drawImage(spriteChar(PAL.felipe, 0, 0), 12, 8, 32, 32);
+  else sc.drawImage(spriteChar(PAL.felipe, 0, 0), 16, 6, 22, 36);
   txt(te.titulo, 48, 10, { t: 6, sombra: null, c: '#606060' });
   sc.fillStyle = '#ffffff'; sc.fillRect(48, 22, 150, 16);
   txt(te.texto + ((tick >> 4) % 2 === 0 && te.texto.length < te.max ? '_' : ''), 52, 26, { t: 8 });
@@ -1137,7 +1137,8 @@ function dibujarMochila() {
 
 // ---------- Dibujo del mundo ----------
 function dibujarPersonaje(pal, dir, frame, x, y) {
-  b.drawImage(spriteChar(pal, dir, frame), Math.round(x), Math.round(y));
+  // los personajes miden 16x26: los pies (fila 24) quedan apoyados sobre la sombra
+  b.drawImage(spriteChar(pal, dir, frame), Math.round(x), Math.round(y) - 7);
 }
 const PAL_AMIGO = { ...PAL.felipe, id: 'amigo', gorra: '#e04040', remera: '#e04040', raya: '#ffffff' };
 function dibujarBici(dir, x, y) {
@@ -1172,6 +1173,7 @@ function dibujarMundo() {
   }
   pasoFXMundo(m);
   sueloAnimado(m, x0, y0, x1, y1, cx, cy);
+  sombrasMundo(m, x0, y0, x1, y1, cx, cy);
   for (const e of m.edificios || []) {
     const k = e.tipo + e.w + 'x' + e.h + e.puerta;
     if (!EDIF[k]) EDIF[k] = crearEdificio(e.tipo, e.w, e.h, e.puerta);
@@ -1185,7 +1187,7 @@ function dibujarMundo() {
   }
   const entes = npcsVisibles().map(n => ({ y: n.y * T, x: n.x * T, pal: n.pal, dir: n.pal ? dirVisualNPC(n) : n.dir, f: 0, tx: n.x, ty: n.y, criatura: n.criatura }));
   let frame = 0;
-  if (S.moviendo && !S.bici) frame = S.prog < 10 ? 1 + S.pasoAlt : 0;
+  if (S.moviendo && !S.bici) frame = S.prog < 12 ? 1 + S.pasoAlt : 0; // paso con un pie, pisa, paso con el otro
   entes.push({ y: ppy, x: ppx, pal: PAL.felipe, dir: S.dir, f: frame, yo: true, tx: S.x, ty: S.y });
   entes.push(...entesMP()); // los otros jugadores de la sala (multijugador)
   ui._cam = { x: cx, y: cy };
@@ -1216,7 +1218,7 @@ function dibujarMundo() {
       if (ch === ',' || ch === 'u') b.drawImage(TILES[ch], 0, 9, 16, 7, e.x - cx, e.y - cy + 9, 16, 7);
       continue;
     }
-    const bob = e.yo && frame ? -1 : 0;
+    const bob = 0; // el cuerpo ya baja solo en el dibujo al dar cada paso
     if (e.yo && S.bici) { dibujarBici(e.dir, e.x - cx, e.y - cy); dibujarPersonaje(e.pal, e.dir, 0, e.x - cx, e.y - cy - 6); continue; }
     if (e.yo && enAgua(m)) {
       const ola = ((tick >> 3) % 2) ? 1 : 0, bx = Math.round(e.x - cx), by = Math.round(e.y - cy) + ola;
@@ -1274,13 +1276,13 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN ANIMACIONES + MAPA · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PERSONAJES 3D · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
   b.fillStyle = '#304860'; b.fillRect(0, 0, W, H);
   b.fillStyle = '#3a5a78'; for (let i = 0; i < H; i += 8) b.fillRect(0, i, W, 4);
-  b.drawImage(spriteChar(PAL.ceibo, 0, 0), 88, 24, 64, 64);
+  b.drawImage(spriteChar(PAL.ceibo, 0, 0), 96, 16, 48, 78);
 }
 
 async function pantallaTitulo() {
