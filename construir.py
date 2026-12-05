@@ -36,19 +36,19 @@ def construir():
         with open(os.path.join(RAIZ, 'js', nombre), encoding='utf-8') as fh:
             bloques.append(f'<script>\n// ===== {nombre} =====\n{fh.read()}</script>\n')
     html = re.sub(r'(<!--JS:[\w.]+-->\n)+', lambda m: ''.join(bloques), html, count=1)
-    serie = construir_serie()
-    with open(os.path.join(RAIZ, 'portal.html'), encoding='utf-8') as fh:
-        portal = fh.read()
     # Mismo contenido en dist/ (Netlify), docs/ (GitHub Pages) y la raíz del repo.
-    # index.html = portal con dos partes; juego.html = el juego; serie.html = la serie.
+    # La serie se canceló (05/12/2026): index.html vuelve a ser el juego; juego.html queda igual por si alguien guardó ese link.
     for carpeta in ('dist', 'docs', ''):
         destino = os.path.join(RAIZ, carpeta)
         os.makedirs(destino, exist_ok=True)
-        for nombre, contenido in (('index.html', portal), ('juego.html', html), ('serie.html', serie)):
+        for nombre in ('index.html', 'juego.html'):
             with open(os.path.join(destino, nombre), 'w', encoding='utf-8') as fh:
-                fh.write(contenido)
+                fh.write(html)
+        viejo = os.path.join(destino, 'serie.html')
+        if os.path.exists(viejo):
+            os.remove(viejo)
     open(os.path.join(RAIZ, 'docs', '.nojekyll'), 'w').close()
-    print(f'Listo: juego.html ({len(html) // 1024} KB, {n} dibujos), serie.html ({len(serie) // 1024} KB) e index.html (portal)')
+    print(f'Listo: index.html ({len(html) // 1024} KB, {n} dibujos)')
 
 
 ORDEN_SERIE = ['imagenes_serie.js', 'musica.js', 'arte.js', 'arte_xy.js', 'arte_anime.js', 'criaturas_img.js', 'motor.js', 'cap1.js']
