@@ -64,10 +64,10 @@ function ojo(c, x, y, rx, ry, iris, est = 'normal', mirar = 0) {
 
 // ===== PERSONAJES =====
 const PERS = {
-  felipe: { nombre: 'Felipe', piel: '#f7d1ab', pelo: '#6b3f22', ojos: '#3c78c8', peinado: 'puntas', gorra: '#56aef0', remera: '#5aaef0', raya: '#ffffff', pant: '#2b3f74', zapa: '#e5483a', voz: { pitch: 1.55, rate: 1.05 }, color: '#7cc4ff' },
-  tomi: { nombre: 'Tomi', piel: '#eab993', pelo: '#25202e', ojos: '#8a3c26', peinado: 'erizo', remera: '#d9432f', campera: '#30303c', pant: '#35353f', zapa: '#f2f2f2', voz: { pitch: 1.3, rate: 1.12 }, color: '#ff8a70' },
-  ceibo: { nombre: 'Profe Ceibo', adulto: true, piel: '#f6cfa8', pelo: '#c93127', ojos: '#2f8f5c', peinado: 'largo', remera: '#7ac08a', guardapolvo: '#fbfbff', pant: '#3d6a4c', zapa: '#6b3a20', anteojos: true, voz: { pitch: 1.15, rate: 1.0 }, color: '#ff9a8a' },
-  mama: { nombre: 'Mamá', adulto: true, piel: '#f2c49c', pelo: '#7b4325', ojos: '#6b4222', peinado: 'cola', remera: '#e97b9c', delantal: '#fff3d6', pant: '#4c4c7c', zapa: '#3b2b2b', voz: { pitch: 1.1, rate: 0.98 }, color: '#ffa8c8' },
+  felipe: { nombre: 'Felipe', piel: '#f7d1ab', pelo: '#6b3f22', ojos: '#3c78c8', peinado: 'puntas', gorra: '#56aef0', remera: '#5aaef0', raya: '#ffffff', pant: '#2b3f74', zapa: '#e5483a', voz: { pitch: 1.08, rate: 1.03 }, color: '#7cc4ff' },
+  tomi: { nombre: 'Tomi', piel: '#eab993', pelo: '#25202e', ojos: '#8a3c26', peinado: 'erizo', remera: '#d9432f', campera: '#30303c', pant: '#35353f', zapa: '#f2f2f2', voz: { pitch: 0.95, rate: 1.08 }, color: '#ff8a70' },
+  ceibo: { nombre: 'Profe Ceibo', adulto: true, piel: '#f6cfa8', pelo: '#c93127', ojos: '#2f8f5c', peinado: 'largo', remera: '#7ac08a', guardapolvo: '#fbfbff', pant: '#3d6a4c', zapa: '#6b3a20', anteojos: true, voz: { pitch: 1.05, rate: 1.0, genero: 'f' }, color: '#ff9a8a' },
+  mama: { nombre: 'Mamá', adulto: true, piel: '#f2c49c', pelo: '#7b4325', ojos: '#6b4222', peinado: 'cola', remera: '#e97b9c', delantal: '#fff3d6', pant: '#4c4c7c', zapa: '#3b2b2b', voz: { pitch: 1.0, rate: 0.98, genero: 'f' }, color: '#ffa8c8' },
   beto: { nombre: 'Don Beto', adulto: true, piel: '#dba476', pelo: '#bdbdbd', ojos: '#4a3020', peinado: 'corto', boina: '#2b2b33', bigote: '#d8d8d8', remera: '#f0ecd8', raya: '#c23434', pant: '#4a4038', zapa: '#2a2020', voz: { pitch: 0.75, rate: 0.92 }, color: '#e8d8a0' },
 };
 

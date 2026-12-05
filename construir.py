@@ -51,7 +51,7 @@ def construir():
     print(f'Listo: juego.html ({len(html) // 1024} KB, {n} dibujos), serie.html ({len(serie) // 1024} KB) e index.html (portal)')
 
 
-ORDEN_SERIE = ['musica.js', 'arte.js', 'arte_xy.js', 'motor.js', 'cap1.js']
+ORDEN_SERIE = ['musica.js', 'arte.js', 'arte_xy.js', 'arte_anime.js', 'motor.js', 'cap1.js']
 
 
 def construir_serie():

@@ -6,22 +6,30 @@ const c = lienzo.getContext('2d');
 
 // ---------- voces ----------
 const VOZ = {
-  activa: true, voz: null,
+  activa: true, vozM: null, vozF: null, mReal: false,
   elegir() {
     if (!('speechSynthesis' in window)) { this.activa = false; return; }
-    const vs = speechSynthesis.getVoices();
-    const pref = ['es-AR', 'es-419', 'es-US', 'es-MX', 'es-ES'];
-    for (const p of pref) { const v = vs.find((x) => x.lang && x.lang.replace('_', '-').toLowerCase().startsWith(p.toLowerCase())); if (v) { this.voz = v; return; } }
-    this.voz = vs.find((x) => x.lang && x.lang.toLowerCase().startsWith('es')) || null;
+    const vs = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith('es'));
+    const rank = (v) => (/natural|online|neural|premium|enhanced/i.test(v.name) ? 100 : 0) + (/-AR/i.test(v.lang.replace('_', '-')) ? 30 : /419|US|MX/i.test(v.lang) ? 12 : 0);
+    vs.sort((a, b) => rank(b) - rank(a));
+    const M = /tom[aá]s|diego|jorge|juan|ra[uú]l|pablo|[aá]lvaro|carlos|enrique|gonzalo|jos[eé]|lorenzo|alonso|dar[ií]o|federico|mateo|andr[eé]s|gerardo|male\b|hombre/i;
+    const F = /elena|helena|laura|sabina|paulina|m[oó]nica|dalia|elvira|luc[ií]a|paloma|isabel|camila|valentina|francisca|marisol|ximena|female|mujer|google/i;
+    const m = vs.find((v) => M.test(v.name));
+    this.mReal = !!m;
+    this.vozM = m || vs.find((v) => !F.test(v.name)) || vs[0] || null;
+    this.vozF = vs.find((v) => F.test(v.name) && !M.test(v.name)) || vs[0] || null;
   },
   decir(txt, cfg, alTerminar) {
     if (!this.activa || !('speechSynthesis' in window)) { alTerminar && alTerminar(); return null; }
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(txt.replace(/[«»¡¿*]/g, '').replace(/\.\.\./g, ','));
-      if (this.voz) u.voice = this.voz;
-      u.lang = this.voz ? this.voz.lang : 'es-AR';
-      u.pitch = cfg.pitch; u.rate = cfg.rate; u.volume = 1;
+      const mujer = cfg.genero === 'f';
+      const v = mujer ? this.vozF : this.vozM;
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-AR';
+      let pitch = cfg.pitch;
+      if (!mujer && !this.mReal) pitch *= 0.78; // sin voz de varón: más grave para que no suene aniñada
+      u.pitch = Math.max(0.1, Math.min(2, pitch)); u.rate = cfg.rate; u.volume = 1;
       u.onend = () => alTerminar && alTerminar();
       u.onerror = () => alTerminar && alTerminar();
       speechSynthesis.speak(u);
@@ -31,7 +39,7 @@ const VOZ = {
   callar() { try { 'speechSynthesis' in window && speechSynthesis.cancel(); } catch (e) { /* nada */ } },
 };
 if ('speechSynthesis' in window) { VOZ.elegir(); speechSynthesis.onvoiceschanged = () => VOZ.elegir(); }
-const VOCES_EXTRA = { narrador: { nombre: 'Narrador', voz: { pitch: 0.85, rate: 0.95 }, color: '#ffe9a8' }, locutor: { nombre: 'Locutor', voz: { pitch: 0.7, rate: 1.15 }, color: '#ffd070' }, felipePiensa: { nombre: 'Felipe (pensando)', voz: { pitch: 1.5, rate: 0.95 }, color: '#bfe4ff' } };
+const VOCES_EXTRA = { narrador: { nombre: 'Narrador', voz: { pitch: 0.9, rate: 0.95 }, color: '#ffe9a8' }, locutor: { nombre: 'Locutor', voz: { pitch: 0.75, rate: 1.1 }, color: '#ffd070' }, felipePiensa: { nombre: 'Felipe (pensando)', voz: { pitch: 1.05, rate: 0.95 }, color: '#bfe4ff' } };
 
 // ---------- estado de la escena ----------
 function estadoNuevo() {
@@ -108,6 +116,23 @@ FONDOS_DIB.duelo3d = function (c, cam, t, hora) {
   c.beginPath(); for (let i = 0; i <= 10; i++) { const p = proy(0, -3.2 + i * 0.64, th); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); } c.stroke();
 };
 
+function proyectarActores(ahora) {
+  if (!E.orbitaOn) return;
+  const th = E.orbAng, co = Math.cos(th), si = Math.sin(th);
+  for (const k in E.actores) {
+    const a = E.actores[k]; if (!a.p3) continue;
+    if (a.p3tw) {
+      a.p3 = [valTw(a.p3tw.X, ahora), valTw(a.p3tw.Z, ahora)];
+      const kk = suave((ahora - a.p3tw.X.t0) / Math.max(0.001, a.p3tw.X.d));
+      a.saltoTw = a.p3tw.salto ? Math.sin(kk * Math.PI) * a.p3tw.salto : 0;
+      if (ahora >= a.p3tw.X.t0 + a.p3tw.X.d) { a.p3tw = null; a.saltoTw = 0; }
+    }
+    const P = proy(a.p3[0], a.p3[1], th);
+    a.x = P.x; a.y = P.y; a.s = a.s0 * P.k;
+    const fxr = a.fx * co - a.fz * si;
+    if (fxr < -0.05) a.flip = true; else if (fxr > 0.05) a.flip = false;
+  }
+}
 // ---------- tweens ----------
 const suave = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 function tw(desde, hasta, t0, d) { return { desde, hasta, t0, d }; }
@@ -143,6 +168,7 @@ function ejecutar(o, rapido) {
     case 'cam': if (rapido || !o.d) { E.cam = { x: o.x, y: o.y, z: o.z }; E.camTw = null; } else E.camTw = { x: tw(E.cam.x, o.x, ahora, o.d), y: tw(E.cam.y, o.y, ahora, o.d), z: tw(E.cam.z, o.z, ahora, o.d) }; break;
     case 'foco': {
       const a = E.actores[o.id]; if (!a) break;
+      proyectarActores(ahora);
       const fin = a.tw ? { x: a.tw.x.hasta, y: a.tw.y.hasta } : a;
       const cab = cabezaDe({ ...a, x: fin.x, y: fin.y });
       const esP = a.tipo === 'p', z = (o.z || 2.3) * (esP ? 1.25 : 1);
@@ -270,22 +296,7 @@ function aplicarTweens(dt) {
     }
   }
   if (E.orbTw) { E.orbAng = valTw(E.orbTw, ahora); if (ahora >= E.orbTw.t0 + E.orbTw.d) E.orbTw = null; }
-  if (E.orbitaOn) {
-    const th = E.orbAng, co = Math.cos(th), si = Math.sin(th);
-    for (const k in E.actores) {
-      const a = E.actores[k]; if (!a.p3) continue;
-      if (a.p3tw) {
-        a.p3 = [valTw(a.p3tw.X, ahora), valTw(a.p3tw.Z, ahora)];
-        const kk = suave((ahora - a.p3tw.X.t0) / Math.max(0.001, a.p3tw.X.d));
-        a.saltoTw = a.p3tw.salto ? Math.sin(kk * Math.PI) * a.p3tw.salto : 0;
-        if (ahora >= a.p3tw.X.t0 + a.p3tw.X.d) { a.p3tw = null; a.saltoTw = 0; }
-      }
-      const P = proy(a.p3[0], a.p3[1], th);
-      a.x = P.x; a.y = P.y; a.s = a.s0 * P.k;
-      const fxr = a.fx * co - a.fz * si;
-      if (fxr < -0.05) a.flip = true; else if (fxr > 0.05) a.flip = false;
-    }
-  }
+  proyectarActores(ahora);
   if (E.camTw) { E.cam = { x: valTw(E.camTw.x, ahora), y: valTw(E.camTw.y, ahora), z: valTw(E.camTw.z, ahora) }; if (ahora >= E.camTw.x.t0 + E.camTw.x.d) E.camTw = null; }
   if (E.negroTw) { E.negro = valTw(E.negroTw, ahora); if (ahora >= E.negroTw.t0 + E.negroTw.d) E.negroTw = null; }
   E.flash = Math.max(0, E.flash - dt * 2.2);
