@@ -381,9 +381,11 @@ function dibujarEstadoMP() {
   const n = cuantosEnSala();
   const t = n > 1 ? `SALA: ${n} JUGADORES` : 'SALA ABIERTA';
   // nombres arriba de los otros jugadores
-  if (ui._cam) for (const j of Object.values(MP.jugadores)) {
+  if (ui._cam || ui._proy) for (const j of Object.values(MP.jugadores)) {
     if (j.mapa !== S.mapa || j.vx === undefined) continue;
-    const x = Math.round(j.vx - ui._cam.x + 8), y = Math.round(j.vy - ui._cam.y - 12);
+    let x, y;
+    if (ui._proy) { const q = ui._proy(j.vx + 8, j.vy + 14); if (!q) continue; x = Math.round(q.x); y = Math.round(q.y - 34 * q.s); }
+    else { x = Math.round(j.vx - ui._cam.x + 8); y = Math.round(j.vy - ui._cam.y - 18); }
     if (x < -20 || x > W + 20 || y < -8 || y > H) continue;
     const w = j.nombre.length * 5 + 6;
     sc.fillStyle = 'rgba(20,20,40,0.65)'; sc.fillRect(x - w / 2, y, w, 8);

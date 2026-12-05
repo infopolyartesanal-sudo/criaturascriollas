@@ -18,6 +18,7 @@ Antes: https://criaturascriollas.netlify.app
 - Templos de los guardianes (`TEMPLOS` al final de `js/mapas.js`, grillas de `tools/templos.py`): cada clan aparece 3 veces (sospecha → templo → pelea usando al Regi). Una barrera violeta tapa el camino principal hasta ir al templo. Mientras el Regi está encerrado hay anomalías en su región (`filtroAnomalia`, `anomaliaEspecie`, `anomaliaPaso`). Al ganarle a Regiohm vuelven los Regis a sus templos y se pueden atrapar (nv 70).
 - `js/dobles.js`: COMBATES DOBLES (el Gimnasio 5 de SOMBRA y sus entrenadores), la pelea contra REGIOHM por turnos con las SEIS criaturas del equipo en el campo, y el combate en equipo (dos amigos contra un clan).
 - `js/animacion.js`: animaciones de batalla (criaturas que respiran y flotan, cámara que se mueve, efectos de ataque por tipo, salida de la boleadora, flechas de estadísticas, transición con barras).
+- `js/vista3d.js`: VISTA 3D del mapa (piso en perspectiva tipo "modo 7", cielo con montañas, neblina, árboles/casas/personajes parados). Se apaga en MENÚ → OPCIONES.
 - `js/multi.js`: salas de hasta 8 jugadores (Supabase Realtime), movimiento suave de los demás jugadores, duelos y combate en equipo contra los clanes.
 - Cada pueblo tiene un CEMIC (`crearCentro`), donde curan a las criaturas.
 - Gimnasios 1 a 4: el líder lleva 5 criaturas. Gimnasios 5 a 8: 6 criaturas.

@@ -571,13 +571,23 @@ async function encuentroSalvaje() {
 // ---------- Menú principal ----------
 async function menuPrincipal() {
   while (true) {
-    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', 'CERRAR'];
+    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', 'OPCIONES', 'CERRAR'];
     const op = ops[await elegir(ops, { x: 140, y: 4, w: 96 })];
     if (op === 'PELEAR') { await retarAmigo(); return; }
     if (op === 'MULTIJUGADOR') { await menuMultijugador(); continue; }
     if (op === 'VOLVER ATRÁS') { await volverAtras(); continue; }
     if (op === 'REGISTRO') { await pantallaRegistro(); continue; }
     if (op === 'BICICLETA' || op === 'BAJAR BICI') { await usarBici(); if (S.bici) return; continue; }
+    if (op === 'OPCIONES') {
+      while (true) {
+        const o2 = [MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', V3.activa ? 'VISTA 3D: SÍ' : 'VISTA 3D: NO', 'VOLVER'];
+        const r2 = await elegir(o2, { x: 124, y: 40, w: 112 });
+        if (r2 === 0) musicaAlternar();
+        else if (r2 === 1) alternar3D();
+        else break;
+      }
+      continue;
+    }
     const r = ['EQUIPO', 'MOCHILA', 'GUARDAR', 'MÚSICA: SÍ', 'MÚSICA: NO'].indexOf(op);
     if (r === 0) {
       if (!S.equipo.length) { await decir('Todavía no tenés criaturas.'); continue; }
@@ -1158,6 +1168,8 @@ function dibujarBici(dir, x, y) {
 }
 function dibujarMundo() {
   const m = mapa();
+  if (typeof usar3D === 'function' && usar3D(m)) return dibujarMundo3D(m); // vista 3D (js/vista3d.js)
+  ui._proy = null;
   const mw = m.grilla[0].length, mh = m.grilla.length;
   const ox = S.moviendo ? DX[S.dir] * S.prog : 0, oy = S.moviendo ? DY[S.dir] * S.prog : 0;
   const ppx = S.x * T + ox, ppy = S.y * T + oy;
@@ -1276,7 +1288,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN PERSONAJES 3D · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN MAPA 3D · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
