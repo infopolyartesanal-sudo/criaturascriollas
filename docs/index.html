@@ -930,6 +930,8 @@ const OBJETOS = {
   boleadoraMaestra: { nombre: 'BOLEADORA MAESTRA', precio: 25000, bola: 255, maestra: true, desc: 'No falla nunca. Es la única que atrapa LEGENDARIOS.' },
   mate: { nombre: 'MATE', precio: 150, desc: 'Bien cebado. Recupera 20 PS.', cura: 20 },
   alfajor: { nombre: 'ALFAJOR', precio: 350, desc: 'De dulce de leche. Recupera 50 PS.', cura: 50 },
+  revivir: { nombre: 'REVIVIR', precio: 1500, revivir: 0.5, desc: 'Medicina que levanta a una criatura debilitada con la mitad de sus PS.' },
+  caramelo: { nombre: 'CARAMELO RARO', precio: 4000, caramelo: true, desc: 'Un caramelo de dulce de leche mágico: sube un nivel.' },
   piedraNoche: { nombre: 'PIEDRA NOCHE', precio: 2500, piedra: true, desc: 'Una piedra oscura como la noche. Hace evolucionar a GARKOL y a FAEVE.' },
   nectarFloral: { nombre: 'NÉCTAR FLORAL', precio: 2500, piedra: true, desc: 'Néctar de flores del monte. Hace evolucionar a FAEVE.' },
   piedraAgua: { nombre: 'PIEDRA AGUA', precio: 2500, piedra: true, desc: 'Una piedra azul que gotea agua fresca. Hace evolucionar a CALDERITO.' },
@@ -954,7 +956,7 @@ const TUTOR = {
   dracobrasa: ['garra_metal'],
   flamartija: ['garra_metal'],
 };
-const TIENDA = ['boleadora', 'superBoleadora', 'megaBoleadora', 'boleadoraMaestra', 'mate', 'alfajor', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
+const TIENDA = ['boleadora', 'superBoleadora', 'megaBoleadora', 'boleadoraMaestra', 'mate', 'alfajor', 'revivir', 'caramelo', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
 
 // ===== Especies =====
 // base: ps, atk, def, vel
@@ -12198,6 +12200,8 @@ async function usarObjetoMundo(obj) {
   if (o.balsa) { await decir('Caminá hacia el agua y Felipe se sube a la BALSA solo.'); return; }
   if (o.pico) { await decir('Ponete enfrente de una roca o un bloque de hielo con grietas y apretá A.'); return; }
   if (o.piedra) { await usarPiedra(obj); return; }
+  if (o.revivir) { await usarRevivir(obj); return; }
+  if (o.caramelo) { await usarCaramelo(obj); return; }
   if (!o.cura) { await decir('Ahora no se puede usar eso.'); return; }
   if (!S.equipo.length) { await decir('No tenés criaturas.'); return; }
   const idx = await pantallaEquipo({ modo: 'usar', msg: `¿A quién le das el ${o.nombre}?` });
@@ -12209,6 +12213,33 @@ async function usarObjetoMundo(obj) {
   m.ps = Math.min(m.psMax, m.ps + o.cura);
   S.bolsa[obj]--;
   await decir(`${nombreDe(m)} recuperó ${m.ps - antes} PS.`);
+}
+
+// REVIVIR: levanta a una criatura debilitada con la mitad de sus PS (en el mapa o en la batalla)
+async function usarRevivir(obj) {
+  const o = OBJETOS[obj];
+  if (!S.equipo.some(m => m.ps <= 0)) { await decir('Ninguna criatura está debilitada.'); return false; }
+  const idx = await pantallaEquipo({ modo: 'usar', msg: `¿A quién le das el ${o.nombre}?` });
+  if (idx < 0) return false;
+  const m = S.equipo[idx];
+  if (m.ps > 0) { await decir(`${nombreDe(m)} no está debilitada. El REVIVIR es para las que se cayeron.`); return false; }
+  S.bolsa[obj]--;
+  m.ps = Math.max(1, Math.floor(m.psMax * o.revivir));
+  m._psv = m.ps;
+  await decir(`¡${nombreDe(m)} se levantó con ${m.ps} PS! ¡Puede volver a pelear!`);
+  return true;
+}
+// CARAMELO RARO: sube un nivel (y si le toca, aprende movimientos o evoluciona)
+async function usarCaramelo(obj) {
+  const idx = await pantallaEquipo({ modo: 'usar', msg: '¿A quién le das el CARAMELO RARO?' });
+  if (idx < 0) return;
+  const m = S.equipo[idx];
+  if (m.nivel >= 100) { await decir(`${nombreDe(m)} ya está en el nivel 100. ¡No puede subir más!`); return; }
+  S.bolsa[obj]--;
+  await decir(`¡${nombreDe(m)} se comió el CARAMELO RARO! ¡Qué rico!`);
+  m.exp = Math.max(m.exp, expPara(m.nivel + 1));
+  await sumarExp(m, 0, false);
+  await revisarEvoluciones();
 }
 
 // ---------- Pantalla de equipo ----------
@@ -12789,7 +12820,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN CÁMARA ALTA · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN REVIVIR Y CARAMELOS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -13570,6 +13601,7 @@ async function usarObjetoBatalla(obj) {
     }
     return await tirarBoleadora(obj);
   }
+  if (o.revivir) return (await usarRevivir(obj)) ? 'usado' : 'nada';
   if (o.cura) {
     const m = bt.yo;
     if (m.ps >= m.psMax) { await decir('No va a tener ningún efecto.'); return 'nada'; }

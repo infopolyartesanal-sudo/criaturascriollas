@@ -167,6 +167,8 @@ const OBJETOS = {
   boleadoraMaestra: { nombre: 'BOLEADORA MAESTRA', precio: 25000, bola: 255, maestra: true, desc: 'No falla nunca. Es la única que atrapa LEGENDARIOS.' },
   mate: { nombre: 'MATE', precio: 150, desc: 'Bien cebado. Recupera 20 PS.', cura: 20 },
   alfajor: { nombre: 'ALFAJOR', precio: 350, desc: 'De dulce de leche. Recupera 50 PS.', cura: 50 },
+  revivir: { nombre: 'REVIVIR', precio: 1500, revivir: 0.5, desc: 'Medicina que levanta a una criatura debilitada con la mitad de sus PS.' },
+  caramelo: { nombre: 'CARAMELO RARO', precio: 4000, caramelo: true, desc: 'Un caramelo de dulce de leche mágico: sube un nivel.' },
   piedraNoche: { nombre: 'PIEDRA NOCHE', precio: 2500, piedra: true, desc: 'Una piedra oscura como la noche. Hace evolucionar a GARKOL y a FAEVE.' },
   nectarFloral: { nombre: 'NÉCTAR FLORAL', precio: 2500, piedra: true, desc: 'Néctar de flores del monte. Hace evolucionar a FAEVE.' },
   piedraAgua: { nombre: 'PIEDRA AGUA', precio: 2500, piedra: true, desc: 'Una piedra azul que gotea agua fresca. Hace evolucionar a CALDERITO.' },
@@ -191,7 +193,7 @@ const TUTOR = {
   dracobrasa: ['garra_metal'],
   flamartija: ['garra_metal'],
 };
-const TIENDA = ['boleadora', 'superBoleadora', 'megaBoleadora', 'boleadoraMaestra', 'mate', 'alfajor', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
+const TIENDA = ['boleadora', 'superBoleadora', 'megaBoleadora', 'boleadoraMaestra', 'mate', 'alfajor', 'revivir', 'caramelo', 'piedraNoche', 'nectarFloral', 'velaAnima', 'piedraAgua', 'piedraTrueno'];
 
 // ===== Especies =====
 // base: ps, atk, def, vel
