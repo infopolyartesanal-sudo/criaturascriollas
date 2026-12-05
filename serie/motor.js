@@ -140,6 +140,7 @@ function valTw(T, ahora) { if (!T) return null; const k = T.d <= 0 ? 1 : suave((
 
 function cabezaDe(a) {
   if (a.tipo === 'p') { const P = PERS[a.ref]; return { x: a.x + (a.flip ? -3 : 3) * a.s, y: a.y + a.s * cabezaY(P) }; }
+  const cd = typeof cabezaDibujoFelipe === 'function' && cabezaDibujoFelipe(a); if (cd) return cd;
   const sc = [1, 1.3, 1.75][ESPECIES_SERIE[a.ref].e] || 1;
   return { x: a.x + (a.flip ? -30 : 30) * a.s * sc, y: a.y - a.s * sc * 78 };
 }
@@ -516,9 +517,9 @@ function dibujarEyecatch(k) {
   c.restore();
   logo(W / 2, 200, 0.75, E.ta);
   const s = 1.6;
-  c.save(); c.translate(500, 640); c.scale(s, s); dibLagartija(c, { t: E.ta, boca: 0.4 + 0.4 * Math.sin(E.ta * 6) }, 0); c.restore();
-  c.save(); c.translate(780, 640); c.scale(-s, s); dibHornero(c, { t: E.ta, saltitos: true }, 0); c.restore();
-  c.save(); c.translate(980, 650); c.scale(-1.2, 1.2); dibAjolote(c, { t: E.ta }, 0); c.restore();
+  criatura(c, 'flamartija', { x: 470, y: 650, s: 1.4, tiempo: E.ta, boca: 0.5 });
+  criatura(c, 'hornerito', { x: 800, y: 650, s: 1.3, tiempo: E.ta, saltitos: true, flip: true });
+  criatura(c, 'ajolodo', { x: 1060, y: 660, s: 1.1, tiempo: E.ta, flip: true });
 }
 function dibujarCreditos(k, d) {
   c.fillStyle = '#0c0a1c'; c.fillRect(0, 0, W, H);

@@ -280,7 +280,7 @@ const CAP1 = (() => {
   SFX('boleadora');
   ESC('vacia');
   FX('flash', { v: 0.8 });
-  A('ramoa', 540, 528, 0.75, { z: 3 }); A('flamartija', 640, 528, 0.62, { z: 3, oculto: true }); A('ajolodo', 775, 528, 0.62, { z: 3, flip: true });
+  A('ramoa', 530, 528, 0.5, { z: 3 }); A('flamartija', 650, 528, 0.46, { z: 3, oculto: true }); A('ajolodo', 790, 528, 0.46, { z: 3, flip: true });
   FX('brillo', { x: 540, y: 470 }); FX('brillo', { x: 740, y: 470 });
   ESP(1.2);
   GR('ramoa', '¡Ramo-ramo!');
@@ -293,7 +293,7 @@ const CAP1 = (() => {
   DC('felipe', '¡Eh! ¡Mi gorra! ¡Devolvémela!', 'sorpresa');
   SFX('risas');
   GR('ramoa', '¡Ramo-ramo-ramo! ¡Jijiji!');
-  M('ramoa', 540, 528, 0.6, { salto: 120 });
+  M('ramoa', 530, 528, 0.6, { salto: 120 });
   ESP(0.6);
   CAM(640, 420, 1.7);
   D('ceibo', 'Ramoa, ¡portate bien! Jaja. Y este es Ajolodo, el ajolote del estero. Es de tipo Agua y siempre, siempre está contento.', 'risa');
@@ -310,7 +310,7 @@ const CAP1 = (() => {
   DC('felipe', '¿Y la tercera boleadora? Está vacía...', 'sorpresa');
   D('ceibo', 'No está vacía. Mirá bien, detrás de la boleadora.', 'feliz');
   S('flamartija', { oculto: false, ojos: 'normal' });
-  M('flamartija', 660, 528, 0.3);
+  M('flamartija', 665, 528, 0.3);
   CAM(650, 470, 2.6, 1.2);
   ESP(1.4);
   GR('flamartija', '...flama...', 1.8);
@@ -327,7 +327,7 @@ const CAP1 = (() => {
   ESP(0.8);
   D('felipe', 'Hola, Flamartija. No tengas miedo. ¿Sabés una cosa? Yo también tengo miedo a veces.', 'feliz');
   D('felipe', 'Esta mañana me caí de la cama y llegué tarde. Pero acá estoy.', 'risa');
-  M('flamartija', 630, 528, 1.0);
+  M('flamartija', 615, 528, 1.0);
   ESP(1.0);
   GR('flamartija', '¿Flama...?');
   ESP(0.6);
@@ -386,8 +386,8 @@ const CAP1 = (() => {
   A('ceibo', 640, 540, 0.75, { z: -1 }); P3('ceibo', 0, -3.7, 0.95, 0, 1);
   A('felipe', 140, 700, 1.05, { mochila: true }); P3('felipe', -3.5, 1.1, 0.92, 1, 0);
   A('tomi', 1140, 700, 1.05, { flip: true }); P3('tomi', 3.5, -1.1, 0.92, -1, 0);
-  A('flamartija', 430, 640, 1.05); P3('flamartija', -1.4, 0.35, 1.15, 1, 0);
-  A('ajolodo', 850, 640, 1.05, { flip: true }); P3('ajolodo', 1.4, -0.35, 1.15, -1, 0);
+  A('flamartija', 430, 640, 1.05); P3('flamartija', -1.5, 0.35, 0.95, 1, 0);
+  A('ajolodo', 850, 640, 1.05, { flip: true }); P3('ajolodo', 1.5, -0.35, 0.95, -1, 0);
   ORB(-0.6); ANCHO();
   ORB(0.4, 10);
   D('ceibo', 'Duelo de práctica. Una criatura cada uno. Gana el primero que haga que la otra criatura no pueda seguir.', 'normal');
