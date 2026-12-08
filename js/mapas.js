@@ -7150,3 +7150,11 @@ function dibujarCreditos() {
 // Viajes con el PROFESOR AUSTRAL (los lee tools/verificar.js para saber que se llega)
 MAPAS.buenosaires.vuelos = [...(MAPAS.buenosaires.vuelos || []), 'malvinas'];
 MAPAS.malvinas.vuelos = ['buenosaires'];
+
+// ===== BOLITÁN y BLINDÓPODO (diseño de Felipe, 07/12/2026) =====
+// Bolitán vive en el pantano de la Ruta 2 (Pantano Escondido, y alguno en el Bañado del Río Salado).
+// Blindópodo (su evolución) aparece en las rutas que llevan a la Calle Victoria: Cueva de los Andes y Ascenso al Aconcagua.
+MAPAS.pantano.encuentros.lista.push(['bolitan', 10]);
+MAPAS.banado.encuentros.lista.push(['bolitan', 5]);
+MAPAS.ruta23.encuentros.lista.push(['blindopodo', 6]);
+MAPAS.ruta24.encuentros.lista.push(['blindopodo', 6]);

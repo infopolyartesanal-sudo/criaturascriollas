@@ -4711,6 +4711,63 @@ for (const id of ['trapoillo', 'tapizor', 'almohadonf']) {
   ESPECIES[id].habs = h.n;
   ESPECIES[id].habOculta = h.o || null;
 }
+
+// ===== BOLITÁN y BLINDÓPODO (diseño de Felipe, 07/12/2026) =====
+// Bolitán: tatú bolita del pantano. Evoluciona al 36 en Blindópodo, un gliptodonte con caparazón de acero.
+// Tipos, estadísticas y movimientos elegidos por Claude (Felipe los puede cambiar).
+Object.assign(ESPECIES, {
+  bolitan: {
+    nombre: 'Bolitán', tipos: ['TIERRA'], base: { ps: 50, atk: 55, def: 80, vel: 35 }, captura: 190, exp: 62,
+    desc: 'el tatú bolita del pantano: cuando se asusta se cierra como una pelota de barro',
+    evo: { nivel: 36, a: 'blindopodo' },
+    movs: [[1, 'embestida'], [1, 'bolita'], [5, 'revolcon'], [10, 'mordisco'], [15, 'disparo_lodo'], [20, 'garra_metal'], [26, 'pedrada'], [32, 'reflejo']],
+    sprite: [
+      ['e', 16, 29, 11, 1.5, '#4a3a2a', 's'],
+      ['r', 9, 24, 4, 5, '#c89a8a'], ['r', 20, 24, 4, 5, '#c89a8a'], // patitas
+      ['d', 9, 28, '#4a3020'], ['d', 22, 28, '#4a3020'],
+      ['p', [[24, 21], [30, 25], [29, 26], [23, 24]], '#b89a60'], // colita
+      ['e', 17, 18, 10, 8.5, '#c8a868'], // caparazón
+      ['r', 10, 10, 1.5, 17, '#7a6038', 'c'], ['r', 14, 10, 1.5, 17, '#7a6038', 'c'],
+      ['r', 18, 10, 1.5, 17, '#7a6038', 'c'], ['r', 22, 10, 1.5, 17, '#7a6038', 'c'], // bandas
+      ['e', 17, 13, 7, 2.5, '#e0c890', 'sc'], // brillo
+      ['d', 12, 16, '#e8d8a8'], ['d', 16, 15, '#e8d8a8'], ['d', 20, 16, '#e8d8a8'], ['d', 24, 17, '#e8d8a8'],
+      ['p', [[9, 15], [3, 19], [2, 22], [9, 24]], '#d0a898'], // carita
+      ['p', [[6, 14], [9, 10], [10, 15]], '#c08878'], // oreja
+      ['e', 6, 18.5, 1.1, 1.1, '#201010', 's'], ['d', 2, 22, '#5a3030'],
+      ['d', 13, 27, '#6a5a3a'], ['d', 19, 28, '#6a5a3a'], // barro
+    ],
+  },
+  blindopodo: {
+    nombre: 'Blindópodo', tipos: ['TIERRA', 'ACERO'], base: { ps: 90, atk: 105, def: 135, vel: 40 }, captura: 45, exp: 225,
+    desc: 'un gliptodonte gigante con caparazón de placas de acero y una cola-maza que rompe montañas',
+    movs: [[1, 'embestida'], [1, 'bolita'], [5, 'revolcon'], [10, 'mordisco'], [15, 'disparo_lodo'], [20, 'garra_metal'], [26, 'pedrada'], [32, 'reflejo'], [36, 'derrumbe'], [44, 'cabeza_hierro'], [54, 'terremoto']],
+    sprite: [
+      ['e', 16, 30, 15, 1.6, '#3a3a44', 's'],
+      ['r', 7, 23, 5, 7, '#5a5a66'], ['r', 21, 23, 5, 7, '#5a5a66'], // patas
+      ['r', 7, 28, 5, 2, '#3a3a44'], ['r', 21, 28, 5, 2, '#3a3a44'],
+      ['e', 17, 16, 12, 10, '#7a8aa8'], // caparazón de acero
+      ['e', 17, 13, 9, 5, '#a8b8d0', 'sc'],
+      ['e', 11, 12, 2.2, 2.2, '#4a5878', 's'], ['e', 17, 9, 2.2, 2.2, '#4a5878', 's'], ['e', 23, 12, 2.2, 2.2, '#4a5878', 's'],
+      ['e', 13, 18, 2.2, 2.2, '#4a5878', 's'], ['e', 20, 18, 2.2, 2.2, '#4a5878', 's'], ['e', 26, 17, 1.8, 1.8, '#4a5878', 's'],
+      ['d', 11, 11, '#e8f0ff'], ['d', 17, 8, '#e8f0ff'], ['d', 23, 11, '#e8f0ff'], // remaches
+      ['r', 5, 23, 24, 2, '#8a6a4a'], // borde de barro
+      ['p', [[27, 20], [30, 21], [30, 24], [27, 24]], '#6a7080'], // cola
+      ['e', 29.5, 22, 2.4, 2.4, '#8a92a8'], ['d', 31, 20, '#d0d8e8'], ['d', 31, 24, '#d0d8e8'], ['d', 29, 19, '#d0d8e8'], // maza con púas
+      ['p', [[7, 15], [1, 18], [0, 22], [7, 23]], '#9a8a7a'], // cabeza
+      ['p', [[2, 15], [8, 13], [8, 17], [2, 17]], '#5a6a88'], // casco
+      ['e', 4, 19, 1.1, 1.1, '#f0e040', 's'], ['d', 0, 21, '#3a2a1a'],
+    ],
+  },
+});
+Object.assign(HAB_ESPECIE, {
+  bolitan: { n: ['caparazon', 'robustez'], o: 'terruno' },
+  blindopodo: { n: ['caparazon', 'robustez'], o: 'terruno' },
+});
+for (const id of ['bolitan', 'blindopodo']) {
+  const h = HAB_ESPECIE[id];
+  ESPECIES[id].habs = h.n;
+  ESPECIES[id].habOculta = h.o || null;
+}
 </script>
 <script>
 // ===== mapas.js =====
@@ -11866,6 +11923,14 @@ function dibujarCreditos() {
 // Viajes con el PROFESOR AUSTRAL (los lee tools/verificar.js para saber que se llega)
 MAPAS.buenosaires.vuelos = [...(MAPAS.buenosaires.vuelos || []), 'malvinas'];
 MAPAS.malvinas.vuelos = ['buenosaires'];
+
+// ===== BOLITÁN y BLINDÓPODO (diseño de Felipe, 07/12/2026) =====
+// Bolitán vive en el pantano de la Ruta 2 (Pantano Escondido, y alguno en el Bañado del Río Salado).
+// Blindópodo (su evolución) aparece en las rutas que llevan a la Calle Victoria: Cueva de los Andes y Ascenso al Aconcagua.
+MAPAS.pantano.encuentros.lista.push(['bolitan', 10]);
+MAPAS.banado.encuentros.lista.push(['bolitan', 5]);
+MAPAS.ruta23.encuentros.lista.push(['blindopodo', 6]);
+MAPAS.ruta24.encuentros.lista.push(['blindopodo', 6]);
 </script>
 <script>
 // ===== musica.js =====
@@ -13558,7 +13623,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN POST-GAME Y MALVINAS · 05/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN BOLITÁN · 07/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
