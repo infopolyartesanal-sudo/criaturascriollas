@@ -39,6 +39,12 @@ Antes: https://criaturascriollas.netlify.app
 - `img/`: dibujos de Felipe pasados a pixel-art (`<id>.png`, opcional `<id>_espalda.png`).
   Si una especie tiene dibujo, el juego usa ese; si no, usa el sprite hecho con figuras.
 
+## Registro de criaturas
+
+- `js/registro.js`: la pantalla del REGISTRO. Cada ficha tiene 5 páginas (DATOS, HÁBITAT, EVOLUCIÓN, HABILIDAD, MOVIMIENTOS) y muestra la rareza con estrellas. Las dos últimas páginas se ven cuando la criatura ya está atrapada.
+- `js/registro_insp.js`: la INSPIRACIÓN ARGENTINA de cada criatura (`INSPIRACION`), un texto por especie que Felipe puede cambiar.
+- Premios de la Profe Ceibo al abrir el registro: 20, 50, 100 y 150 atrapadas, y al completarlo te da el DIPLOMA y el AMULETO BRILLO (con él, 1 de cada 20 salvajes sale SHINY).
+
 ## Publicar
 
 ```

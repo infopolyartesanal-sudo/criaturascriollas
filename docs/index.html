@@ -13630,7 +13630,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN LUMIFAE · 07/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN REGISTRO COMPLETO · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -13746,6 +13746,8 @@ async function batalla(op) {
   const ent = op.entrenador;
   // Un entrenador puede forzar la habilidad de una criatura: ['id', nivel, { hab: 'sequia' }]
   const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  // AMULETO BRILLO (premio por completar el REGISTRO): 1 de cada 20 salvajes es SHINY
+  if (!ent && !op.todos && S.bolsa && S.bolsa.amuletoBrillo && Math.random() < 0.05) equipoRival[0].shiny = true;
   // Contra TODO el equipo junto, el jefe tiene seis veces más vida
   if (op.todos) { const r = equipoRival[0]; r.psMax *= 6; r.ps = r.psMax; }
   bt = {
@@ -13773,6 +13775,7 @@ async function batalla(op) {
     await fundido(0, 14);
     for (let i = 0; i < 24; i++) { bt.rDX = 140 * (1 - (i + 1) / 24); await esperar(1); }
     await decir(`¡Apareció un ${nombreDe(bt.rival)} salvaje!`);
+    if (bt.rival.shiny) await decir('¡¡WOW!! ¡Brilla con otros colores! ¡Es SHINY! ★');
   }
   await climaDelLugar();
   await sacarPropio(S.equipo.find(m => m.ps > 0));
@@ -15356,14 +15359,367 @@ function dondeVive(id) {
   }
   return r;
 }
+// La pantalla del REGISTRO (fichas por páginas y premios) está en js/registro.js
+</script>
+<script>
+// ===== registro_insp.js =====
+'use strict';
+// ===== REGISTRO: INSPIRACIÓN ARGENTINA de cada criatura (pedido de Felipe, 08/12/2026) =====
+// Una o dos frases por especie: en qué animal, planta, lugar, leyenda u objeto de la Argentina se basa.
+// Felipe puede cambiar cualquier texto: el formato es  idEspecie: 'texto',
+const INSPIRACION = {
+  cuisito: 'El cuis, el roedorcito de los pastizales, y la yerba mate de Misiones y Corrientes.',
+  cuison: 'El cuis adulto que cuida los yerbales del Litoral, donde se cosecha la yerba para el mate.',
+  zorrito: 'El zorro gris pampeano, que corre por el campo al atardecer.',
+  zorrazo: 'El zorro colorado de la Patagonia, el más grande de los zorros argentinos.',
+  carpinchu: 'El carpincho, el roedor más grande del mundo, que vive en los esteros del Litoral.',
+  carpinchon: 'El carpincho adulto, dueño tranquilo de los esteros y las lagunas de Nordelta al Iberá.',
+  terito: 'El tero, el pájaro que grita "¡teru-teru!" y avisa cuando alguien se acerca al nido en la pampa.',
+  peludin: 'El peludo, el armadillo de la pampa que cava cuevas y se esconde en su caparazón.',
+  vizcachita: 'La vizcacha de las llanuras, que vive en vizcacheras y junta cosas brillantes en la entrada.',
+  hornerito: 'El hornero, el ave nacional de la Argentina, que construye su nido de barro con forma de horno.',
+  ramoa: 'Las enredaderas y lianas de la selva misionera, que trepan hasta la copa de los árboles.',
+  lianaco: 'Las lianas del monte chaqueño y la selva de las Yungas, fuertes como sogas.',
+  carayarbore: 'El mono carayá (aullador) de la selva y los árboles gigantes que protege.',
+  flamartija: 'Las lagartijas de las sierras y los volcanes de la Puna, que toman sol sobre las piedras calientes.',
+  dracobrasa: 'Una lagartija andina que se volvió dragón con el calor de los volcanes del norte.',
+  ignidraxx: 'Los volcanes de la cordillera, como el Lanín y el Ojos del Salado, el volcán más alto del mundo.',
+  ajolodo: 'Los anfibios de los esteros del Litoral y el ajolote, con sus branquias como plumitas.',
+  branquiotox: 'Los sapitos y ranas venenosas de colores que viven en los humedales del noreste.',
+  iberaxolot: 'Los Esteros del Iberá en Corrientes, uno de los humedales más grandes del mundo.',
+  piquibrote: 'El monte de espinillos y algarrobos del norte argentino.',
+  piquibrasa: 'Los arbustos del monte que aguantan la sequía y el calor del Chaco.',
+  piquillonco: 'El piquillín y los montes secos que se recuperan después de los incendios.',
+  chispuna: 'La Puna de Atacama, alta, seca y llena de volcanes.',
+  volcarin: 'Los volcanes chiquitos de la Puna catamarqueña.',
+  andragon: 'La cordillera de los Andes y sus volcanes nevados.',
+  yacarelito: 'El yacaré overo bebé de los Esteros del Iberá.',
+  yacarextro: 'El yacaré negro del Litoral, con escamas como de dragón.',
+  iberadraco: 'Los grandes yacarés del Iberá y las leyendas de monstruos de los esteros.',
+  arquineo: 'El hornero adulto que levanta su casita de barro en los postes del campo.',
+  arquitemplillo: 'El hornero y las capillas de adobe del norte argentino.',
+  junquito: 'La totora y los juncos que crecen en las orillas de los arroyos del Delta.',
+  totorarca: 'Los juncales y camalotes del río Paraná, donde se esconden peces y aves.',
+  ceibito: 'El ceibo, la flor nacional argentina, roja como el fuego.',
+  anahisa: 'La leyenda guaraní de Anahí, la joven que se transformó en la flor del ceibo.',
+  larvin: 'Las larvas de mosquito de los charcos y los floreros del verano.',
+  mosquillon: 'El mosquito del verano argentino, que zumba de noche y pica en todos lados.',
+  peluchin: 'La oruga peluda (el "gusano quemador") que pica si la tocás.',
+  capullon: 'El capullo de seda de las orugas del monte.',
+  polillaca: 'Las polillas de la noche con dibujos en las alas que parecen ojos de yaguareté.',
+  piedrin: 'Los cantos rodados de los ríos de montaña de Córdoba y San Luis.',
+  micalonco: 'Las lagartijas de las sierras y la mica, la piedra brillante que se rompe en láminas.',
+  geodin: 'Las geodas y amatistas de las Minas de Wanda, en Misiones.',
+  wandacoloso: 'Las Minas de Wanda, en Misiones, famosas por sus piedras de colores.',
+  cardito: 'Los cardos de los campos secos de la pampa.',
+  rodcardo: 'Las plantas rodadoras (los "cardos rusos") que el viento hace rodar por las rutas patagónicas.',
+  farolito: 'La Luz Mala, la leyenda de la luz que aparece de noche en el campo y engaña a los viajeros.',
+  candilejo: 'Los faroles a querosén de las estancias y la leyenda de la Luz Mala.',
+  animaura: 'Las ánimas del folklore criollo y los payadores que recitan versos.',
+  lechucita: 'La lechucita vizcachera, que vive en cuevas en el campo y se para en los postes.',
+  lechuzonte: 'El ñacurutú, el búho más grande de la Argentina, que ve en la oscuridad.',
+  pinguinoide: 'El pichón de pingüino de Magallanes de Punta Tombo, en Chubut.',
+  vientuino: 'Los vientos fuertes de la Patagonia y las aves marinas que planean sobre el mar austral.',
+  glaciperador: 'El pingüino emperador de la Antártida Argentina.',
+  glaciolito: 'Las piedras y el hielo de la cordillera patagónica.',
+  morenacoloso: 'El glaciar Perito Moreno, en Santa Cruz, que se rompe en bloques gigantes.',
+  nevuki: 'El zorrito de la Patagonia jugando en la nieve de Bariloche.',
+  nevulon: 'Los zorros de la cordillera y las tormentas de nieve del sur.',
+  nevukhan: 'Las tormentas de nieve de los Andes patagónicos y los cristales de hielo.',
+  espejito: 'Los espejos de bronce antiguos del Valle de la Luna y las leyendas de San Juan.',
+  espejon: 'Los espejos de pie de las casonas coloniales de Córdoba y Salta.',
+  espejonte: 'Los grandes espejos coronados de los palacios porteños de principios del 1900.',
+  faeve: 'Los duendes del folklore del norte y las flores de los jardines.',
+  mythfae: 'Los adivinos y las leyendas misteriosas de los cerros sanjuaninos.',
+  howlup: 'El lobizón, la leyenda del séptimo hijo varón que se transforma las noches de luna llena.',
+  phantolycan: 'El lobizón de las leyendas del Litoral y las noches de niebla en el campo.',
+  sparknight: 'Los dragones de las rocas y las piedras brillantes de los cerros.',
+  umbratail: 'Las noches cerradas de la meseta de Somuncurá, sin una sola luz.',
+  duskfae: 'El Pombero, el duende guaraní que cuida el monte y castiga a quien lo daña.',
+  wraithfae: 'Las ánimas y las apariciones de las leyendas del campo argentino.',
+  escarchin: 'Los andinistas que exploran la cordillera nevada.',
+  glaciar: 'Los glaciares de la Patagonia y los guerreros de las leyendas del sur.',
+  andespectro: 'Los espíritus de la cordillera de los Andes. Diseño de Poly.',
+  umbracor: 'Los caballeros y guerreros de las leyendas antiguas.',
+  carpibarro: 'El carpincho que se embarra en las lagunas de la provincia de Buenos Aires.',
+  glyptopampa: 'El gliptodonte, el armadillo gigante prehistórico cuyos fósiles se encuentran en la pampa.',
+  azularza: 'La garza mora de las lagunas y los días de lluvia del Litoral. Diseño de Poly.',
+  motorb: 'Las motos y los talleres mecánicos de los barrios.',
+  dynacore: 'Los motores de los autos de Turismo Carretera.',
+  turborush: 'Las carreras de autos y las turbinas a toda velocidad.',
+  calderito: 'Los volcanes chiquitos y las fumarolas de Neuquén.',
+  submaringer: 'Las aguas termales de Copahue y los volcanes cerca del agua.',
+  laninger: 'El volcán Lanín, en Neuquén, con su cono perfecto cubierto de nieve.',
+  zorzaliente: 'El zorzal colorado y el invierno de las llanuras.',
+  celestin: 'Los pajaritos celestes y las lloviznas del Litoral.',
+  cobijoso: 'Las cobijas y frazadas de lana del norte, tejidas a mano.',
+  yaguaraba: 'El yaguareté, el felino más grande de América, que vive en el norte argentino.',
+  glaciorka: 'La orca de Península Valdés, que sale a la playa a cazar.',
+  braspuma: 'El puma de las montañas argentinas.',
+  mimetit: 'Los camaleones y bichos que se mimetizan con el monte.',
+  espectradraco: 'Los espejismos del desierto y las luces que cambian en la Puna.',
+  rocori: 'Los bichitos con caparazón de los cerros de piedra.',
+  rocamonte: 'Las montañas de colores, como el Cerro de los Siete Colores de Purmamarca.',
+  rocantour: 'Los cerros de la cordillera y los guardianes de las montañas.',
+  garkol: 'Las gárgolas de las casonas antiguas y abandonadas de Buenos Aires.',
+  gargorrupt: 'Las leyendas de las casas embrujadas de los pueblos del interior.',
+  venomin: 'Las víboras de la cordillera fría.',
+  glacivenom: 'Las víboras de la Patagonia que aguantan el frío.',
+  glacivenom_supremo: 'Las montañas heladas de los Andes y sus criaturas más peligrosas.',
+  pumita: 'El cachorro de puma de las sierras de Córdoba.',
+  pumentor: 'El puma de la cordillera, el gran cazador de las montañas.',
+  condorito: 'El cóndor andino, el ave voladora más grande del mundo, que vive en los riscos de los Andes.',
+  pebbleby: 'Las piedras de los ríos de montaña.',
+  ironboulder: 'Los hornos de fundición de las montañas y las rocas volcánicas.',
+  filodrac: 'Las armaduras y el acero pulido.',
+  espadonix: 'Los sables y espadas de los granaderos de San Martín.',
+  latigacer: 'Los rebenques y látigos de los gauchos, hechos dragón de acero.',
+  dracotox: 'Las víboras venenosas del monte, como la yarará.',
+  noxidragon: 'La yarará y la víbora de coral del norte argentino.',
+  patagon: 'Los dinosaurios de la Patagonia, una de las zonas con más fósiles del mundo.',
+  estepasaurio: 'Los dinosaurios corredores encontrados en la estepa patagónica.',
+  pampadon: 'El tiburón martillo y los dinosaurios gigantes de la pampa prehistórica.',
+  regiohm: 'El titán de las leyendas de la creación, dormido bajo el Aconcagua.',
+  metasaurio: 'Los fósiles de dinosaurios y el hierro de la cordillera.',
+  ferradon: 'El Argentinosaurus, uno de los dinosaurios más grandes del mundo, hallado en Neuquén.',
+  litodon: 'Los dinosaurios de piedra de Talampaya e Ischigualasto.',
+  andidon: 'La cordillera de los Andes, la muralla de granito que separa la Argentina de Chile.',
+  lumisprite: 'Las luces del cielo austral y las escamas que brillan como espejos.',
+  sparkind: 'Los dragones de fuego de las leyendas y las chispas de los fogones.',
+  pyrodrake: 'Los incendios del monte y los dragones de fuego.',
+  sparklizar: 'Las lagartijas que comen piedritas en los cerros.',
+  zipplecomb: 'Las leyendas de monstruos de dos cabezas.',
+  spikick: 'Los ñandúes y los pollitos que corren rápido por el campo.',
+  mortiswift: 'El halcón peregrino, el ave más rápida, que caza en picada.',
+  staticub: 'Las tormentas eléctricas de la llanura pampeana.',
+  voltdrake: 'Las grandes tormentas de verano de la pampa, con rayos y truenos.',
+  stinglet: 'Los dragones que corren en círculos por la playa.',
+  aquastinger: 'Las olas del Mar Argentino y los animales que corren sobre el agua.',
+  boilpole: 'Los renacuajos de las lagunas.',
+  geyserdrake: 'Los géiseres y aguas termales de la cordillera, como los de El Tatio.',
+  grindslow: 'Las víboras que viven bajo la tierra del desierto.',
+  sibilantor: 'Las víboras de las dunas de Catamarca.',
+  frostail: 'Los glaciares de Santa Cruz y sus cuevas de hielo azul.',
+  blizzwraith: 'Las ventiscas de la Antártida.',
+  strykit: 'Los alacranes del monte y las sierras.',
+  strykros: 'El alacrán y los escorpiones del norte argentino.',
+  nahuelito: 'El Nahuelito, el monstruo legendario que dicen que vive en el lago Nahuel Huapi, en Bariloche.',
+  ciberco: 'Los robots de juguete y los videojuegos.',
+  androideno: 'Los robots y cíborgs de la ciencia ficción.',
+  flambrik: 'Los duendes traviesos del folklore y las chispas del fogón.',
+  flambrill: 'Los duendes de fuego de las leyendas del norte.',
+  pyrefae: 'El fuego fatuo y los zorros de las leyendas.',
+  coralfae: 'Las sirenas de las leyendas del mar y los peces de colores.',
+  sylvafae: 'Los bosques andino-patagónicos y sus guardianes.',
+  spritefae: 'Los bichitos de luz (luciérnagas) de las noches de verano.',
+  grandfae: 'Los reyes de las hadas de los cuentos y las coronas de cristal.',
+  regimento: 'La Gema de la Mente, guardada en un templo de las montañas.',
+  regianima: 'La Gema del Alma, guardada en un templo misterioso.',
+  regipulso: 'La Gema del Poder, guardada en un templo de las montañas.',
+  regifracto: 'La Gema de la Realidad, que puede cambiar lo que vemos.',
+  regiorbita: 'La Gema del Espacio y el cielo estrellado de la Puna.',
+  regicrono: 'La Gema del Tiempo y los relojes antiguos.',
+  ombroto: 'El ombú, el árbol gigante y solitario de la pampa, que da sombra a los gauchos.',
+  pampombu: 'El ombú de la pampa, fuerte como el hierro.',
+  ombuastion: 'El ombú y los molinos de viento de las estancias pampeanas.',
+  chispdrako: 'Los herreros del campo y las chispas de la fragua.',
+  yunkodrako: 'El yunque del herrero que forja las herraduras de los caballos.',
+  forjadrako: 'Las herrerías del campo y los caballeros con armadura.',
+  chispaguila: 'El águila mora y las chispas de las tormentas.',
+  kicvoltio: 'Los rayos de las tormentas y las patadas de las artes marciales.',
+  voltibrazo: 'Los maestros de artes marciales y los rayos.',
+  sombrapio: 'Los pichones de las aves nocturnas.',
+  noctigarra: 'Las aves rapaces de la noche, como el búho.',
+  sombrakor: 'Los maestros de las sombras y las noches oscuras.',
+  toxirruido: 'Los sapos venenosos y sus glándulas.',
+  ponzonapuno: 'Los luchadores y el veneno de los sapos.',
+  venenokhan: 'Los grandes maestros de las artes marciales.',
+  rocapiedra: 'Los guijarros de los ríos de montaña.',
+  pilarok: 'Las columnas de piedra de las ruinas de Quilmes, en Tucumán.',
+  golemaran: 'Los colosos de piedra de los templos antiguos.',
+  espiritajo: 'Las llamas de las velas de los dojos.',
+  espectropuno: 'Los guerreros fantasmas de las leyendas.',
+  onimusha: 'Los samuráis fantasmas de las leyendas.',
+  topometa: 'El tuco-tuco, el roedor que cava túneles en la arena.',
+  taladrotan: 'Las máquinas que excavan túneles en las minas.',
+  terratunel: 'Las tuneladoras gigantes que excavaron el subte de Buenos Aires.',
+  halcochapa: 'El halconcito colorado de la pampa.',
+  turbihalcon: 'Los halcones y los aviones caza.',
+  aeronavega: 'Los aviones Pucará y los cazas supersónicos.',
+  ballenata: 'La ballena franca austral bebé de Península Valdés.',
+  submarinoz: 'Los submarinos de la Armada Argentina.',
+  hidrotitan: 'Las ballenas gigantes y los barcos acorazados del Mar Argentino.',
+  minerops: 'Los dinosaurios con cuernos y las minas de la cordillera.',
+  arietops: 'Los dinosaurios con escudo y cuernos.',
+  bastionceratops: 'Las fortalezas antiguas y los dinosaurios acorazados.',
+  yelmito: 'Los cascos de las armaduras antiguas de los museos.',
+  escudoespectro: 'Los escudos de los caballeros fantasmas.',
+  espectroferro: 'Los caballeros malditos de las leyendas.',
+  criolobo: 'El lobo marino de la Patagonia y los cachorros de lobo.',
+  filolobo: 'Los patines sobre hielo de Ushuaia.',
+  glaciolobo: 'Los lobos de las montañas heladas.',
+  geoduga: 'Las tortugas de tierra del monte chaqueño.',
+  cuarzotuga: 'Las tortugas y los cristales de cuarzo de las sierras.',
+  santuatuga: 'Los oasis del desierto y las tortugas sagradas.',
+  plumeluz: 'Los pichones de aves y las estrellas.',
+  danzaluz: 'La esgrima y el baile.',
+  valquirialuz: 'Las heroínas de las leyendas y las estrellas.',
+  broteriz: 'Los brotes de las plantas del desierto.',
+  troncoraiz: 'Los árboles de los oasis del norte.',
+  terrabaobab: 'Los árboles milenarios, como el algarrobo y el ombú.',
+  rayarena: 'Las rayas de agua dulce y las dunas de Catamarca.',
+  dunavolt: 'Las dunas del Tatón y las tormentas de arena.',
+  voltarraya: 'Las tormentas eléctricas del desierto.',
+  tejobarro: 'Los tejones del monte y el barro.',
+  tejopuno: 'Los tejones luchadores.',
+  ursotecton: 'El oso de anteojos de las Yungas y los cañones de piedra.',
+  ninfagua: 'Las ninfas de libélula de los estanques.',
+  tenazagua: 'Los cangrejos y bichos de las corrientes de agua.',
+  abismantis: 'La mantis religiosa y las profundidades del mar.',
+  terraluna: 'El Valle de la Luna, en San Juan.',
+  terranella: 'Las reinas de las leyendas de la tierra.',
+  brasiolo: 'El churrinche, el pajarito rojo como una brasa que se posa en los árboles secos.',
+  orcub: 'La orca bebé de los golfos de Península Valdés.',
+  cintarrote: 'Las cintas rojas que se atan "para la suerte" contra la mala onda.',
+  trapoillo: 'Los trapos viejos y emparchados de las casas de campo.',
+  tapizor: 'Las alfombras viejas de las casas abandonadas.',
+  almohadonf: 'Los almohadones olvidados de las casas viejas.',
+  bolitan: 'El bicho bolita, que vive debajo de las piedras húmedas de los jardines y se enrolla si lo tocás.',
+  blindopodo: 'El bicho bolita (un isópodo) blindado como un tanque medieval o una rueda acorazada.',
+  lumifae: 'Las tormentas eléctricas del norte y los zorritos de pelaje brillante.',
+};
+</script>
+<script>
+// ===== registro.js =====
+'use strict';
+// =====================================================================================
+// ===== REGISTRO DE CRIATURAS: fichas completas y premios (pedido de Felipe, 08/12/2026) =====
+// =====================================================================================
+// Lista: ARRIBA/ABAJO elige, IZQ/DER salta de a 10, A abre la ficha, B sale.
+// Ficha (5 páginas): IZQ/DER cambia de página, ARRIBA/ABAJO baja la lista de la página, B vuelve.
+//   DATOS        tipos, rareza, descripción e INSPIRACIÓN ARGENTINA (js/registro_insp.js)
+//   HÁBITAT      dónde aparece, con qué chance y a qué nivel
+//   EVOLUCIÓN    toda la familia y cómo evoluciona cada una
+//   HABILIDADES  normales y oculta, con lo que hacen        (hay que ATRAPARLA)
+//   MOVIMIENTOS  lo que aprende por nivel                   (hay que ATRAPARLA)
+// PREMIOS: la Profe Ceibo regala cosas al llegar a 20, 50, 100 y 150 atrapadas, y al COMPLETAR el registro.
+// Se cobran al abrir el REGISTRO (menú o la compu del laboratorio). Se guardan en S.flags.premiosReg.
+
+const LEGENDARIAS = ['regiohm', 'nahuelito', 'regimento', 'regianima', 'regipulso', 'regifracto', 'regiorbita', 'regicrono'];
+const PAGINAS_REG = ['DATOS', 'HÁBITAT', 'EVOLUCIÓN', 'HABILIDAD', 'MOVIMIENTOS'];
+
+OBJETOS.amuletoBrillo = { nombre: 'AMULETO BRILLO', precio: 0, desc: 'Premio por COMPLETAR el registro. Con él aparecen criaturas SHINY salvajes (1 de cada 20).' };
+OBJETOS.diploma = { nombre: 'DIPLOMA', precio: 0, desc: 'Diploma de la Profe Ceibo: "FELIPE completó el REGISTRO DE CRIATURAS CRIOLLAS". ¡Un verdadero maestro criollo!' };
+
+const PREMIOS_REGISTRO = [
+  { n: 20, dar: { superBoleadora: 10 }, txt: '10 SUPER BOLEADORAS' },
+  { n: 50, dar: { megaBoleadora: 5, caramelo: 3 }, txt: '5 MEGA BOLEADORAS y 3 CARAMELOS RAROS' },
+  { n: 100, dar: { boleadoraMaestra: 1, caramelo: 5 }, txt: 'una BOLEADORA MAESTRA y 5 CARAMELOS RAROS' },
+  { n: 150, dar: { boleadoraMaestra: 2, dobleHab: 1 }, txt: '2 BOLEADORAS MAESTRAS y una ' + (OBJETOS.dobleHab ? OBJETOS.dobleHab.nombre : 'sorpresa') },
+  { n: 0, todas: true, dar: { amuletoBrillo: 1, diploma: 1, boleadoraMaestra: 5 }, txt: 'el DIPLOMA, el AMULETO BRILLO y 5 BOLEADORAS MAESTRAS' },
+];
+function metaPremio(p) { return p.todas ? listaRegistro().length : p.n; }
+
+async function revisarPremiosRegistro() {
+  const r = registro(), L = listaRegistro();
+  const atrapadas = L.filter(id => r.a[id]).length;
+  const cobrados = S.flags.premiosReg || (S.flags.premiosReg = []);
+  for (const [i, p] of PREMIOS_REGISTRO.entries()) {
+    if (cobrados.includes(i) || atrapadas < metaPremio(p)) continue;
+    cobrados.push(i);
+    for (const [k, c] of Object.entries(p.dar)) if (OBJETOS[k]) S.bolsa[k] = (S.bolsa[k] || 0) + c;
+    if (p.todas) {
+      await decir('¡RIIING! ¡Te llama la PROFE CEIBO por el registro!');
+      await decir(`PROFE CEIBO: ¡¡FELIPE!! ¡Atrapaste las ${L.length} criaturas! ¡Completaste el REGISTRO DE CRIATURAS CRIOLLAS!`);
+      await decir('PROFE CEIBO: Nadie lo había logrado nunca. ¡Sos un verdadero maestro criollo!');
+      await decir(`Recibiste ${p.txt}.`);
+      await decir('PROFE CEIBO: Con el AMULETO BRILLO vas a encontrar criaturas SHINY en el pasto. ¡Que las disfrutes!');
+    } else {
+      await decir(`¡RIIING! PROFE CEIBO: ¡Felipe! Ya atrapaste ${p.n} criaturas distintas. ¡Te mando un regalo para que sigas!`);
+      await decir(`Recibiste ${p.txt}.`);
+    }
+  }
+}
+function proximoPremio() {
+  const cobrados = S.flags.premiosReg || [];
+  const i = PREMIOS_REGISTRO.findIndex((p, k) => !cobrados.includes(k));
+  return i < 0 ? null : PREMIOS_REGISTRO[i];
+}
+
+// ---------- Datos que se calculan para la ficha ----------
+// Hábitat: cada lugar con su chance (%) y niveles
+function habitatDe(id) {
+  const r = [];
+  for (const m of Object.values(MAPAS)) {
+    const enc = m.encuentros; if (!enc || !m.nombre) continue;
+    const tot = enc.lista.reduce((t, [, w]) => t + w, 0);
+    const e = enc.lista.find(([k]) => k === id); if (!e) continue;
+    const nombre = m.nombre.replace(/^RUTA \d+ · /, '').replace(/^CALLE VICTORIA · /, 'C. VICTORIA ');
+    const pct = Math.max(1, Math.round(e[1] * 100 / tot));
+    const ya = r.find(x => x.nombre === nombre);
+    if (ya) { ya.pct = Math.max(ya.pct, pct); continue; }
+    r.push({ nombre, pct, min: enc.min, max: enc.max, cueva: !!m.cueva });
+  }
+  return r.sort((a, b) => b.pct - a.pct);
+}
+// Rareza: legendaria, o según la mejor chance en el pasto; si no sale en el pasto, según su familia
+function rarezaDe(id) {
+  if (LEGENDARIAS.includes(id)) return { txt: 'LEGENDARIA', est: 5, c: '#c08000' };
+  const h = habitatDe(id);
+  let pct = h.length ? h[0].pct : 0;
+  if (!pct) { // se consigue evolucionando: rareza de la forma de la familia más fácil de encontrar
+    for (const f of familiaDe(id)) { const hf = habitatDe(f.id); if (hf.length) pct = Math.max(pct, hf[0].pct / 2); }
+  }
+  if (pct >= 15) return { txt: 'COMÚN', est: 1, c: '#509050' };
+  if (pct >= 8) return { txt: 'POCO COMÚN', est: 2, c: '#3080a0' };
+  if (pct >= 4) return { txt: 'RARA', est: 3, c: '#8050c0' };
+  return { txt: 'MUY RARA', est: 4, c: '#c04080' };
+}
+// Evoluciones: lista de [de, a, cómo]
+function evolucionesDe(id) {
+  const e = ESPECIES[id], r = [];
+  const add = (a, como) => { const ya = r.find(x => x.a === a); if (ya) ya.como += ' o ' + como; else if (ESPECIES[a]) r.push({ a, como }); };
+  if (e.evo && e.evo.a) {
+    const nv = 'nivel ' + e.evo.nivel;
+    if (e.evo.alt) { add(e.evo.a, nv + ', si tiene más ATAQUE'); add(e.evo.alt, nv + ', si tiene más DEFENSA'); }
+    else if (e.evo.hembra) { add(e.evo.a, nv + ' (macho)'); add(e.evo.hembra, nv + ' (hembra)'); }
+    else add(e.evo.a, nv);
+  }
+  for (const [obj, a] of Object.entries(e.evoPiedra || {})) add(a, OBJETOS[obj] ? OBJETOS[obj].nombre : obj);
+  return r;
+}
+let _previas = null;
+function previaDe(id) {
+  if (!_previas) { _previas = {}; for (const k of Object.keys(ESPECIES)) for (const x of evolucionesDe(k)) if (!_previas[x.a]) _previas[x.a] = { de: k, como: x.como }; }
+  return _previas[id];
+}
+// Toda la familia en orden de árbol: [{ id, prof, como }]
+function familiaDe(id) {
+  let raiz = id, vueltas = 0;
+  while (previaDe(raiz) && vueltas++ < 6) raiz = previaDe(raiz).de;
+  const out = [];
+  const rec = (k, prof, como) => { if (out.some(o => o.id === k)) return; out.push({ id: k, prof, como }); for (const x of evolucionesDe(k)) rec(x.a, prof + 1, x.como); };
+  rec(raiz, 0, '');
+  return out;
+}
+
+// ---------- Pantalla ----------
 async function pantallaRegistro() {
   anotarEquipo();
+  await revisarPremiosRegistro();
   const L = listaRegistro();
-  ui.registro = { idx: 0, top: 0, L, det: false };
+  ui.registro = { idx: 0, top: 0, L, det: false, pag: 0, scroll: 0 };
   while (true) {
     await esperar(1);
     const u = ui.registro, n = L.length;
-    if (u.det) { if (pressed.a || pressed.b) u.det = false; continue; }
+    if (u.det) {
+      if (pressed.b) { u.det = false; continue; }
+      if (pressed.right) { u.pag = (u.pag + 1) % PAGINAS_REG.length; u.scroll = 0; }
+      if (pressed.left) { u.pag = (u.pag - 1 + PAGINAS_REG.length) % PAGINAS_REG.length; u.scroll = 0; }
+      if (pressed.down) u.scroll = Math.min(u.scroll + 1, Math.max(0, (u.maxScroll || 0)));
+      if (pressed.up) u.scroll = Math.max(0, u.scroll - 1);
+      continue;
+    }
     if (pressed.up) u.idx = (u.idx - 1 + n) % n;
     if (pressed.down) u.idx = (u.idx + 1) % n;
     if (pressed.right) u.idx = Math.min(n - 1, u.idx + 10);
@@ -15371,12 +15727,26 @@ async function pantallaRegistro() {
     if (u.idx < u.top) u.top = u.idx;
     if (u.idx >= u.top + 10) u.top = u.idx - 9;
     if (pressed.b) break;
-    if (pressed.a && registro().v[L[u.idx]]) u.det = true;
+    if (pressed.a && registro().v[L[u.idx]]) { u.det = true; u.pag = 0; u.scroll = 0; }
   }
   ui.registro = null;
 }
 const _silReg = {};
 function numReg(i) { return 'N°' + String(i + 1).padStart(3, '0'); }
+function chipTipo(t, x, y, w = 40) {
+  sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(x, y, w, 9);
+  txt(nombreTipo(t).slice(0, w > 36 ? 9 : 6), x + w / 2, y + 1, { t: 5, c: '#fff', sombra: null, al: 'center' });
+}
+function estrellas(n, x, y, c) { for (let i = 0; i < 5; i++) txt('★', x + i * 8, y - 2, { t: 8, sombra: null, c: i < n ? c : '#d0d0d0' }); }
+// Lista con scroll dentro de la ficha: filas de alto h desde y0, entran 'caben'
+function filasScroll(u, filas, y0, h, caben, dibujar) {
+  u.maxScroll = Math.max(0, filas.length - caben);
+  if (u.scroll > u.maxScroll) u.scroll = u.maxScroll;
+  filas.slice(u.scroll, u.scroll + caben).forEach((f, k) => dibujar(f, y0 + k * h));
+  if (u.scroll > 0) txt('▲', 230, y0 - 2, { t: 5, al: 'right', sombra: null, c: '#808080' });
+  if (u.scroll < u.maxScroll) txt('▼', 230, y0 + caben * h - 8, { t: 5, al: 'right', sombra: null, c: '#808080' });
+}
+
 function dibujarRegistro() {
   const u = ui.registro, r = registro(), L = u.L;
   sc.fillStyle = '#b83030'; sc.fillRect(0, 0, W, H);
@@ -15384,27 +15754,12 @@ function dibujarRegistro() {
   const vistas = L.filter(id => r.v[id]).length, atrapadas = L.filter(id => r.a[id]).length;
   caja(4, 2, 232, 16, 'info');
   txt('REGISTRO', 10, 6, { t: 7 });
-  txt(`VISTAS ${vistas}   ATRAPADAS ${atrapadas}   DE ${L.length}`, 230, 7, { t: 5, al: 'right', sombra: null, c: '#606060' });
+  txt(`VISTAS ${vistas}  ATRAPADAS ${atrapadas}/${L.length}`, 230, 7, { t: 5, al: 'right', sombra: null, c: '#606060' });
   const id = L[u.idx], E = ESPECIES[id], visto = !!r.v[id];
   sc.imageSmoothingEnabled = false;
-  if (u.det && visto) { // ficha completa
-    caja(4, 20, 232, 136, 'normal');
-    sc.drawImage(spriteCriatura(id), 8, 24, 56, 56);
-    txt(numReg(u.idx) + '  ' + E.nombre.toUpperCase(), 68, 26, { t: 7 });
-    E.tipos.forEach((t, j) => { sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(68 + j * 46, 38, 44, 9); txt(nombreTipo(t), 90 + j * 46, 39, { t: 5, c: '#fff', sombra: null, al: 'center' }); });
-    txt(r.a[id] ? 'ATRAPADA' : 'SOLO VISTA', 68, 52, { t: 5, sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
-    if (r.a[id]) {
-      const hs = [...E.habs.map(k => HABILIDADES[k].nombre), ...(E.habOculta ? [HABILIDADES[E.habOculta].nombre + ' (oculta)'] : [])];
-      envolver('HABILIDAD: ' + hs.join(' / '), 160, 5).slice(0, 2).forEach((l, k) => txt(l, 68, 61 + k * 8, { t: 5, sombra: null, c: '#404040' }));
-    }
-    const desc = E.desc ? E.desc.charAt(0).toUpperCase() + E.desc.slice(1) + '.' : '';
-    envolver(desc, 220, 6).slice(0, 4).forEach((l, k) => txt(l, 10, 84 + k * 10, { t: 6, sombra: null }));
-    const d = dondeVive(id);
-    const lugar = d.length ? 'DÓNDE VIVE: ' + d.slice(0, 4).join(', ') + (d.length > 4 ? '...' : '') : 'DÓNDE VIVE: no se la ve en el pasto.';
-    envolver(lugar, 220, 5).slice(0, 2).forEach((l, k) => txt(l, 10, 128 + k * 8, { t: 5, sombra: null, c: '#2a5a8a' }));
-    txt('B: VOLVER', 230, 146, { t: 5, al: 'right', sombra: null, c: '#606060' });
-    return;
-  }
+  if (u.det && visto) { dibujarFicha(u, id, E, !!r.a[id]); return; }
+
+  // ----- Lista -----
   caja(4, 20, 132, 136, 'normal');
   L.slice(u.top, u.top + 10).forEach((k, j) => {
     const i = u.top + j, y = 26 + j * 13, v = r.v[k];
@@ -15417,15 +15772,129 @@ function dibujarRegistro() {
   if (u.top + 10 < L.length) txt('▼', 130, 146, { t: 6, al: 'right', sombra: null, c: '#808080' });
   caja(140, 20, 96, 136, 'info');
   if (visto) {
-    sc.drawImage(spriteCriatura(id), 156, 26, 64, 64);
-    txt(E.nombre.toUpperCase(), 188, 94, { t: E.nombre.length > 10 ? 5 : 6, al: 'center' });
-    E.tipos.forEach((t, j) => { sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(146 + j * 44, 106, 40, 9); txt(nombreTipo(t).slice(0, 8), 166 + j * 44, 107, { t: 5, c: '#fff', sombra: null, al: 'center' }); });
-    txt(r.a[id] ? 'ATRAPADA' : 'VISTA', 188, 120, { t: 5, al: 'center', sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
-    txt('A: VER FICHA', 188, 140, { t: 5, al: 'center', sombra: null, c: '#606060' });
+    sc.drawImage(spriteCriatura(id), 160, 23, 56, 56);
+    txt(E.nombre.toUpperCase(), 188, 90, { t: E.nombre.length > 10 ? 5 : 6, al: 'center' });
+    E.tipos.forEach((t, j) => chipTipo(t, E.tipos.length > 1 ? 146 + j * 44 : 168, 101));
+    txt(r.a[id] ? 'ATRAPADA' : 'VISTA', 188, 113, { t: 5, al: 'center', sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
+    const rz = rarezaDe(id); estrellas(rz.est, 169, 122, rz.c);
+    txt('A: VER FICHA', 188, 132, { t: 5, al: 'center', sombra: null, c: '#606060' });
   } else {
-    sc.drawImage(_silReg[id] || (_silReg[id] = silueta(spriteCriatura(id), '#584848')), 156, 26, 64, 64);
-    txt('???', 188, 96, { t: 7, al: 'center' });
-    txt('Todavía no la viste.', 188, 120, { t: 5, al: 'center', sombra: null, c: '#606060' });
+    sc.drawImage(_silReg[id] || (_silReg[id] = silueta(spriteCriatura(id), '#584848')), 156, 24, 64, 64);
+    txt('???', 188, 92, { t: 7, al: 'center' });
+    txt('Todavía no la viste.', 188, 112, { t: 5, al: 'center', sombra: null, c: '#606060' });
+  }
+  const p = proximoPremio();
+  txt(p ? `PREMIO: ${metaPremio(p)} atrapadas` : '¡REGISTRO COMPLETO!', 188, 143, { t: 5, al: 'center', sombra: null, c: p ? '#a05020' : '#c08000' });
+}
+
+function dibujarFicha(u, id, E, atrapada) {
+  caja(4, 20, 232, 136, 'normal');
+  // Pestañas
+  PAGINAS_REG.forEach((p, k) => {
+    const x = 8 + k * 45, sel = k === u.pag;
+    sc.fillStyle = sel ? '#d04848' : '#d8d8d0'; sc.fillRect(x, 24, 43, 10);
+    txt(p, x + 21.5, 25.5, { t: 5, al: 'center', sombra: null, c: sel ? '#ffffff' : '#606060' });
+  });
+  const pie = (s) => txt(s, 230, 147, { t: 5, al: 'right', sombra: null, c: '#808080' });
+  const pag = PAGINAS_REG[u.pag];
+  // Cabecera chica (todas menos DATOS)
+  if (pag !== 'DATOS') {
+    sc.drawImage(spriteCriatura(id), 8, 36, 24, 24);
+    txt(numReg(u.idx) + ' ' + E.nombre.toUpperCase(), 36, 38, { t: 6, sombra: null });
+    E.tipos.forEach((t, j) => chipTipo(t, 36 + j * 42, 49));
+  }
+  const bloqueada = (pag === 'HABILIDAD' || pag === 'MOVIMIENTOS') && !atrapada;
+  if (bloqueada) {
+    envolver('Todavía no la atrapaste. ¡Atrapala para conocer sus ' + (pag === 'HABILIDAD' ? 'habilidades' : 'movimientos') + '!', 200, 6)
+      .forEach((l, k) => txt(l, 120, 90 + k * 11, { t: 6, al: 'center', sombra: null, c: '#806060' }));
+    pie('◄ ► PÁGINA   B: VOLVER');
+    return;
+  }
+
+  if (pag === 'DATOS') {
+    sc.drawImage(spriteCriatura(id), 8, 36, 48, 48);
+    txt(numReg(u.idx) + '  ' + E.nombre.toUpperCase(), 60, 38, { t: 7 });
+    E.tipos.forEach((t, j) => chipTipo(t, 60 + j * 44, 50));
+    txt(atrapada ? 'ATRAPADA' : 'SOLO VISTA', 152, 51, { t: 5, sombra: null, c: atrapada ? '#2a7a2a' : '#a05020' });
+    const rz = rarezaDe(id);
+    txt('RAREZA:', 60, 63, { t: 5, sombra: null, c: '#606060' });
+    estrellas(rz.est, 92, 63, rz.c);
+    txt(rz.txt, 136, 63, { t: 5, sombra: null, c: rz.c });
+    const desc = E.desc ? E.desc.charAt(0).toUpperCase() + E.desc.slice(1) + '.' : '';
+    const ld = envolver(desc, 218, 5).slice(0, 3);
+    ld.forEach((l, k) => txt(l, 10, 86 + k * 8, { t: 5, sombra: null }));
+    const y0 = 88 + ld.length * 8;
+    txt('INSPIRACIÓN ARGENTINA', 10, y0, { t: 5, sombra: null, c: '#2a5a8a' });
+    envolver(INSPIRACION[id] || 'Una criatura original de Felipe.', 218, 5).slice(0, 5 - ld.length + 2)
+      .forEach((l, k) => txt(l, 10, y0 + 9 + k * 8, { t: 5, sombra: null, c: '#304860' }));
+    pie('◄ ► PÁGINA');
+    return;
+  }
+
+  if (pag === 'HÁBITAT') {
+    const h = habitatDe(id);
+    if (!h.length) {
+      const pre = previaDe(id);
+      const s = LEGENDARIAS.includes(id) ? 'Es LEGENDARIA: no vive en el pasto. Aparece una sola vez, en un lugar especial de la historia.'
+        : pre ? `No aparece en el pasto. Se consigue evolucionando a ${ESPECIES[pre.de].nombre.toUpperCase()} (${pre.como}).`
+        : 'No aparece en el pasto. Se consigue de una forma especial (un regalo, un huevo o un evento).';
+      envolver(s, 216, 6).forEach((l, k) => txt(l, 12, 70 + k * 11, { t: 6, sombra: null }));
+    } else {
+      txt('LUGAR', 12, 62, { t: 5, sombra: null, c: '#808080' }); txt('CHANCE', 168, 62, { t: 5, sombra: null, c: '#808080', al: 'center' }); txt('NIVEL', 210, 62, { t: 5, sombra: null, c: '#808080', al: 'center' });
+      filasScroll(u, h, 72, 10, 7, (f, y) => {
+        txt(f.nombre.length > 26 ? f.nombre.slice(0, 25) + '.' : f.nombre, 12, y, { t: 5, sombra: null });
+        txt(f.pct + '%', 168, y, { t: 5, sombra: null, al: 'center', c: f.pct >= 15 ? '#2a7a2a' : f.pct >= 5 ? '#383838' : '#c04080' });
+        txt(f.min + '-' + f.max, 210, y, { t: 5, sombra: null, al: 'center' });
+      });
+    }
+    pie('◄ ► PÁGINA   ▲▼ BAJAR');
+    return;
+  }
+
+  if (pag === 'EVOLUCIÓN') {
+    const fam = familiaDe(id), reg = registro();
+    if (fam.length === 1) {
+      envolver(LEGENDARIAS.includes(id) ? 'Es legendaria: no evoluciona.' : 'No evoluciona: ya es así de fuerte.', 216, 6).forEach((l, k) => txt(l, 12, 80 + k * 11, { t: 6, sombra: null }));
+    } else {
+      filasScroll(u, fam, 62, 16, 5, (f, y) => {
+        const x = 12 + Math.min(f.prof, 3) * 14, v = reg.v[f.id];
+        if (f.id === id) { sc.fillStyle = '#f8e0a0'; sc.fillRect(x - 2, y - 2, 226 - x, 16); }
+        if (f.prof) txt('↳', x - 11, y + 2, { t: 6, sombra: null, c: '#808080' });
+        sc.drawImage(v ? spriteCriatura(f.id) : (_silReg[f.id] || (_silReg[f.id] = silueta(spriteCriatura(f.id), '#584848'))), x, y - 1, 14, 14);
+        txt(v ? ESPECIES[f.id].nombre.toUpperCase() : '?????', x + 17, y, { t: 6, sombra: null });
+        if (f.como) txt(f.como, x + 17, y + 8, { t: 4, sombra: null, c: '#2a5a8a' });
+      });
+    }
+    pie('◄ ► PÁGINA   ▲▼ BAJAR');
+    return;
+  }
+
+  if (pag === 'HABILIDAD') {
+    const hs = [...E.habs.map(k => ({ k, oc: false })), ...(E.habOculta ? [{ k: E.habOculta, oc: true }] : [])].filter(h => HABILIDADES[h.k]);
+    let y = 62;
+    for (const h of hs) {
+      if (y > 136) break;
+      const H = HABILIDADES[h.k];
+      txt(H.nombre.toUpperCase() + (h.oc ? '  (OCULTA)' : ''), 12, y, { t: 6, sombra: null, c: h.oc ? '#8050c0' : '#2a5a8a' });
+      y += 10;
+      for (const l of envolver(H.desc || '', 212, 5).slice(0, 3)) { if (y > 140) break; txt(l, 16, y, { t: 5, sombra: null }); y += 8; }
+      y += 3;
+    }
+    pie('◄ ► PÁGINA');
+    return;
+  }
+
+  if (pag === 'MOVIMIENTOS') {
+    const movs = E.movs.filter(([, m]) => MOVS[m]);
+    filasScroll(u, movs, 62, 10, 8, ([nv, m], y) => {
+      const M = MOVS[m];
+      txt('NV ' + nv, 12, y, { t: 5, sombra: null, c: '#808080' });
+      txt(M.nombre.toUpperCase(), 40, y, { t: 5, sombra: null });
+      sc.fillStyle = COLOR_TIPO[M.tipo]; sc.fillRect(150, y - 1, 38, 8);
+      txt(nombreTipo(M.tipo).slice(0, 8), 169, y - 0.5, { t: 4, c: '#fff', sombra: null, al: 'center' });
+      txt(M.pot ? 'POT ' + M.pot : 'ESTADO', 226, y, { t: 5, sombra: null, al: 'right', c: '#606060' });
+    });
+    pie('◄ ► PÁGINA   ▲▼ BAJAR');
   }
 }
 </script>

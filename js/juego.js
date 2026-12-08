@@ -1337,7 +1337,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN LUMIFAE · 07/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN REGISTRO COMPLETO · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1453,6 +1453,8 @@ async function batalla(op) {
   const ent = op.entrenador;
   // Un entrenador puede forzar la habilidad de una criatura: ['id', nivel, { hab: 'sequia' }]
   const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  // AMULETO BRILLO (premio por completar el REGISTRO): 1 de cada 20 salvajes es SHINY
+  if (!ent && !op.todos && S.bolsa && S.bolsa.amuletoBrillo && Math.random() < 0.05) equipoRival[0].shiny = true;
   // Contra TODO el equipo junto, el jefe tiene seis veces más vida
   if (op.todos) { const r = equipoRival[0]; r.psMax *= 6; r.ps = r.psMax; }
   bt = {
@@ -1480,6 +1482,7 @@ async function batalla(op) {
     await fundido(0, 14);
     for (let i = 0; i < 24; i++) { bt.rDX = 140 * (1 - (i + 1) / 24); await esperar(1); }
     await decir(`¡Apareció un ${nombreDe(bt.rival)} salvaje!`);
+    if (bt.rival.shiny) await decir('¡¡WOW!! ¡Brilla con otros colores! ¡Es SHINY! ★');
   }
   await climaDelLugar();
   await sacarPropio(S.equipo.find(m => m.ps > 0));
@@ -3063,75 +3066,4 @@ function dondeVive(id) {
   }
   return r;
 }
-async function pantallaRegistro() {
-  anotarEquipo();
-  const L = listaRegistro();
-  ui.registro = { idx: 0, top: 0, L, det: false };
-  while (true) {
-    await esperar(1);
-    const u = ui.registro, n = L.length;
-    if (u.det) { if (pressed.a || pressed.b) u.det = false; continue; }
-    if (pressed.up) u.idx = (u.idx - 1 + n) % n;
-    if (pressed.down) u.idx = (u.idx + 1) % n;
-    if (pressed.right) u.idx = Math.min(n - 1, u.idx + 10);
-    if (pressed.left) u.idx = Math.max(0, u.idx - 10);
-    if (u.idx < u.top) u.top = u.idx;
-    if (u.idx >= u.top + 10) u.top = u.idx - 9;
-    if (pressed.b) break;
-    if (pressed.a && registro().v[L[u.idx]]) u.det = true;
-  }
-  ui.registro = null;
-}
-const _silReg = {};
-function numReg(i) { return 'N°' + String(i + 1).padStart(3, '0'); }
-function dibujarRegistro() {
-  const u = ui.registro, r = registro(), L = u.L;
-  sc.fillStyle = '#b83030'; sc.fillRect(0, 0, W, H);
-  sc.fillStyle = '#c84040'; for (let i = 0; i < H; i += 8) sc.fillRect(0, i, W, 4);
-  const vistas = L.filter(id => r.v[id]).length, atrapadas = L.filter(id => r.a[id]).length;
-  caja(4, 2, 232, 16, 'info');
-  txt('REGISTRO', 10, 6, { t: 7 });
-  txt(`VISTAS ${vistas}   ATRAPADAS ${atrapadas}   DE ${L.length}`, 230, 7, { t: 5, al: 'right', sombra: null, c: '#606060' });
-  const id = L[u.idx], E = ESPECIES[id], visto = !!r.v[id];
-  sc.imageSmoothingEnabled = false;
-  if (u.det && visto) { // ficha completa
-    caja(4, 20, 232, 136, 'normal');
-    sc.drawImage(spriteCriatura(id), 8, 24, 56, 56);
-    txt(numReg(u.idx) + '  ' + E.nombre.toUpperCase(), 68, 26, { t: 7 });
-    E.tipos.forEach((t, j) => { sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(68 + j * 46, 38, 44, 9); txt(nombreTipo(t), 90 + j * 46, 39, { t: 5, c: '#fff', sombra: null, al: 'center' }); });
-    txt(r.a[id] ? 'ATRAPADA' : 'SOLO VISTA', 68, 52, { t: 5, sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
-    if (r.a[id]) {
-      const hs = [...E.habs.map(k => HABILIDADES[k].nombre), ...(E.habOculta ? [HABILIDADES[E.habOculta].nombre + ' (oculta)'] : [])];
-      envolver('HABILIDAD: ' + hs.join(' / '), 160, 5).slice(0, 2).forEach((l, k) => txt(l, 68, 61 + k * 8, { t: 5, sombra: null, c: '#404040' }));
-    }
-    const desc = E.desc ? E.desc.charAt(0).toUpperCase() + E.desc.slice(1) + '.' : '';
-    envolver(desc, 220, 6).slice(0, 4).forEach((l, k) => txt(l, 10, 84 + k * 10, { t: 6, sombra: null }));
-    const d = dondeVive(id);
-    const lugar = d.length ? 'DÓNDE VIVE: ' + d.slice(0, 4).join(', ') + (d.length > 4 ? '...' : '') : 'DÓNDE VIVE: no se la ve en el pasto.';
-    envolver(lugar, 220, 5).slice(0, 2).forEach((l, k) => txt(l, 10, 128 + k * 8, { t: 5, sombra: null, c: '#2a5a8a' }));
-    txt('B: VOLVER', 230, 146, { t: 5, al: 'right', sombra: null, c: '#606060' });
-    return;
-  }
-  caja(4, 20, 132, 136, 'normal');
-  L.slice(u.top, u.top + 10).forEach((k, j) => {
-    const i = u.top + j, y = 26 + j * 13, v = r.v[k];
-    if (i === u.idx) { sc.fillStyle = '#f8e0a0'; sc.fillRect(8, y - 2, 124, 12); }
-    txt(numReg(i), 12, y, { t: 5, sombra: null, c: '#808080' });
-    txt(v ? ESPECIES[k].nombre.toUpperCase() : '-----', 40, y, { t: 6, sombra: null, c: v ? '#383838' : '#a0a0a0' });
-    if (r.a[k]) sc.drawImage(spriteBoleadora(), 122, y - 1, 9, 9);
-  });
-  if (u.top > 0) txt('▲', 130, 21, { t: 6, al: 'right', sombra: null, c: '#808080' });
-  if (u.top + 10 < L.length) txt('▼', 130, 146, { t: 6, al: 'right', sombra: null, c: '#808080' });
-  caja(140, 20, 96, 136, 'info');
-  if (visto) {
-    sc.drawImage(spriteCriatura(id), 156, 26, 64, 64);
-    txt(E.nombre.toUpperCase(), 188, 94, { t: E.nombre.length > 10 ? 5 : 6, al: 'center' });
-    E.tipos.forEach((t, j) => { sc.fillStyle = COLOR_TIPO[t]; sc.fillRect(146 + j * 44, 106, 40, 9); txt(nombreTipo(t).slice(0, 8), 166 + j * 44, 107, { t: 5, c: '#fff', sombra: null, al: 'center' }); });
-    txt(r.a[id] ? 'ATRAPADA' : 'VISTA', 188, 120, { t: 5, al: 'center', sombra: null, c: r.a[id] ? '#2a7a2a' : '#a05020' });
-    txt('A: VER FICHA', 188, 140, { t: 5, al: 'center', sombra: null, c: '#606060' });
-  } else {
-    sc.drawImage(_silReg[id] || (_silReg[id] = silueta(spriteCriatura(id), '#584848')), 156, 26, 64, 64);
-    txt('???', 188, 96, { t: 7, al: 'center' });
-    txt('Todavía no la viste.', 188, 120, { t: 5, al: 'center', sombra: null, c: '#606060' });
-  }
-}
+// La pantalla del REGISTRO (fichas por páginas y premios) está en js/registro.js
