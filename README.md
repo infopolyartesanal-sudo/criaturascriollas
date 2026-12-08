@@ -52,6 +52,14 @@ Antes: https://criaturascriollas.netlify.app
 - Cada lugar puede tener su fenómeno (`FENOMENO_LUGAR`). Se ve mientras caminás por el mapa y al pelear ahí se activa durante toda la batalla.
 - Los efectos y los números de cada fenómeno están en la tabla `FENOMENOS`.
 
+## Misiones secundarias
+
+- `js/misiones.js`: 9 misiones por la Argentina. Se ven en Menú → MISIONES, donde las que no empezaste dicen a qué pueblo ir.
+- Las personas, las criaturas perdidas y las cosas enterradas se ubican solas en cada mapa (`lugarLibre`) sin tapar caminos ni puertas.
+- El DETECTOR pita cuando hay algo enterrado cerca. Para desenterrarlo, hay que caminar encima.
+- Premios: criaturas especiales (shiny o con su habilidad oculta) y objetos exclusivos: DETECTOR, AMULETO DE LA SUERTE (+50% de plata) y TERMO DE LA ABUELA (cura a todo el equipo y se vuelve a llenar caminando).
+- Al terminar todas: MEDALLA DE EXPLORADOR y un CONDORITO shiny.
+
 ## Publicar
 
 ```

@@ -215,7 +215,7 @@ function dibujarMundo3D(m) {
   for (const n of npcsVisibles()) {
     if (n.criatura) {
       lista.push({ wy: n.y * T + 14, wx: n.x * T + 8, dibujar: g => {
-        const tam = 40, resp = ((tick >> 4) % 2) ? 1 : 0; sombraLocal(g, 12);
+        const tam = n.tam || 40, resp = ((tick >> 4) % 2) ? 1 : 0; sombraLocal(g, 12);
         g.drawImage(spriteCriatura(n.criatura), -tam / 2, -tam + resp, tam, tam - resp);
       } });
       continue;

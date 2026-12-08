@@ -211,12 +211,13 @@ async function elegir(opciones, op = {}) {
 function dibujarMenu() {
   const m = ui.menu; if (!m) return;
   const filas = Math.ceil(m.opciones.length / m.cols);
-  const h = filas * 16 + 12;
+  const fh = filas > 9 ? 13 : 16; // menús largos: renglones más juntos para que entren en la pantalla
+  const h = filas * fh + 12;
   caja(m.x, m.y, m.w, h, 'normal');
   const cw = (m.w - 12) / m.cols;
   m.opciones.forEach((o, i) => {
-    const cx = m.x + 16 + (i % m.cols) * cw, cy = m.y + 9 + Math.floor(i / m.cols) * 16;
-    txt(o, cx, cy, { t: 7 });
+    const cx = m.x + 16 + (i % m.cols) * cw, cy = m.y + 8 + Math.floor(i / m.cols) * fh;
+    txt(o, cx, cy, { t: fh < 16 ? 6 : 7 });
     if (i === m.idx) flecha(cx - 9, cy, '#383838');
   });
 }
@@ -402,6 +403,7 @@ function pasoMundo() {
       // Anomalías de los templos (temblores, saltos espaciales, mareos)
       if (!S.ocupado && typeof anomaliaPaso === 'function') { const f = anomaliaPaso(); if (f) correr(f()); }
       if (!S.ocupado) { const f = pasoHuevos(); if (f) correr(f()); } // criadero y huevos
+      if (!S.ocupado && typeof misionPaso === 'function') { const f = misionPaso(); if (f) correr(f()); } // MISIONES: detector, termo
     }
     return;
   }
@@ -586,12 +588,13 @@ async function encuentroSalvaje() {
 // ---------- Menú principal ----------
 async function menuPrincipal() {
   while (true) {
-    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', 'OPCIONES', 'CERRAR'];
+    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', 'MISIONES', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', 'OPCIONES', 'CERRAR'];
     const op = ops[await elegir(ops, { x: 140, y: 4, w: 96 })];
     if (op === 'PELEAR') { await retarAmigo(); return; }
     if (op === 'MULTIJUGADOR') { await menuMultijugador(); continue; }
     if (op === 'VOLVER ATRÁS') { await volverAtras(); continue; }
     if (op === 'REGISTRO') { await pantallaRegistro(); continue; }
+    if (op === 'MISIONES') { await pantallaMisiones(); continue; }
     if (op === 'BICICLETA' || op === 'BAJAR BICI') { await usarBici(); if (S.bici) return; continue; }
     if (op === 'OPCIONES') {
       while (true) {
@@ -708,6 +711,7 @@ function dibujarTienda() {
 
 async function usarObjetoMundo(obj) {
   const o = OBJETOS[obj];
+  if (o.usarMision) { await o.usarMision(); return; } // objetos de las MISIONES (js/misiones.js)
   if (o.mapa) { await pantallaMapa(); return; }
   if (o.bici) { await usarBici(); return; }
   if (o.cuaderno) { await cuadernoPistas(); return; }
@@ -1242,7 +1246,7 @@ function dibujarMundo() {
     if (S.flags.inicial === bo.id || S.flags.inicialTomi === bo.id) continue;
     b.drawImage(spriteBoleadora(), bo.x * T - cx, bo.y * T - cy - 3);
   }
-  const entes = npcsVisibles().map(n => ({ y: n.y * T, x: n.x * T, pal: n.pal, dir: n.pal ? dirVisualNPC(n) : n.dir, f: 0, tx: n.x, ty: n.y, criatura: n.criatura }));
+  const entes = npcsVisibles().map(n => ({ y: n.y * T, x: n.x * T, pal: n.pal, dir: n.pal ? dirVisualNPC(n) : n.dir, f: 0, tx: n.x, ty: n.y, criatura: n.criatura, tam: n.tam }));
   let frame = 0;
   if (S.moviendo && !S.bici) frame = S.prog < 12 ? 1 + S.pasoAlt : 0; // paso con un pie, pisa, paso con el otro
   entes.push({ y: ppy, x: ppx, pal: PAL.felipe, dir: S.dir, f: frame, yo: true, tx: S.x, ty: S.y });
@@ -1257,7 +1261,7 @@ function dibujarMundo() {
   entes.sort((a, c) => a.y - c.y);
   for (const e of entes) {
     if (e.criatura) { // una criatura parada en el mapa (REGIOHM en la cumbre): grande y respirando
-      const img = spriteCriatura(e.criatura), tam = 40, resp = ((tick >> 4) % 2) ? 1 : 0;
+      const img = spriteCriatura(e.criatura), tam = e.tam || 40, resp = ((tick >> 4) % 2) ? 1 : 0;
       b.drawImage(img, Math.round(e.x - cx + 8 - tam / 2), Math.round(e.y - cy + 14 - tam) + resp, tam, tam - resp);
       continue;
     }
@@ -1337,7 +1341,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN FENÓMENOS · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN MISIONES · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1454,6 +1458,9 @@ async function batalla(op) {
   const ent = op.entrenador;
   // Un entrenador puede forzar la habilidad de una criatura: ['id', nivel, { hab: 'sequia' }]
   const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  // Criaturas especiales de las MISIONES: shiny y/o con la habilidad oculta
+  if (op.shiny) equipoRival[0].shiny = true;
+  if (op.oculta && ESPECIES[equipoRival[0].id].habOculta) equipoRival[0].habSlot = 'o';
   // AMULETO BRILLO (premio por completar el REGISTRO): 1 de cada 20 salvajes es SHINY
   if (!ent && !op.todos && S.bolsa && S.bolsa.amuletoBrillo && Math.random() < 0.05) equipoRival[0].shiny = true;
   // Contra TODO el equipo junto, el jefe tiene seis veces más vida
@@ -1551,7 +1558,7 @@ async function batalla(op) {
     bt.entVis = true; bt.entDX = 0; bt.rivalVis = false;
     await decir(`¡Le ganaste a ${bt.ent.nombre}!`);
     const nivelMax = Math.max(...bt.equipoRival.map(m => m.nivel));
-    const premio = nivelMax * (bt.ent.nombre.startsWith('LÍDER') ? 200 : /^(ALTO MANDO|CAMPEÓN)/.test(bt.ent.nombre) ? 250 : bt.ent.nombre === 'TOMI' ? 120 : 60);
+    const premio = nivelMax * (bt.ent.nombre.startsWith('LÍDER') ? 200 : /^(ALTO MANDO|CAMPEÓN)/.test(bt.ent.nombre) ? 250 : bt.ent.nombre === 'TOMI' ? 120 : 60) * (S.bolsa.amuletoSuerte ? 1.5 : 1); // AMULETO DE LA SUERTE: +50%
     S.plata = (S.plata || 0) + premio;
     await decir(`¡Felipe ganó ${plataTxt(premio)} de premio!`);
   }
@@ -2394,7 +2401,8 @@ async function iniciar() {
   requestAnimationFrame(bucle);
   pantallaTitulo();
 }
-iniciar();
+// Arranca cuando ya se cargaron TODOS los scripts (los de después de juego.js también)
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 
 
 // =====================================================================================
