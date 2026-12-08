@@ -3880,58 +3880,62 @@ for (const id of ['trapoillo', 'tapizor', 'almohadonf']) {
   ESPECIES[id].habOculta = h.o || null;
 }
 
-// ===== BOLITÁN y BLINDÓPODO (diseño de Felipe, 07/12/2026) =====
-// Bolitán: tatú bolita del pantano. Evoluciona al 36 en Blindópodo, un gliptodonte con caparazón de acero.
-// Tipos, estadísticas y movimientos elegidos por Claude (Felipe los puede cambiar).
+// ===== BOLITÁN y BLINDÓPODO (diseño de Felipe, diapositivas 38 y 39, 07/12/2026) =====
+// Bolitán: bicho bolita de chapa vieja. Evoluciona al 26 en Blindópodo (Bicho/Acero), el tanque-rueda.
+// Dibujos de Felipe pasados a pixel-art (img/bolitan.png, img/blindopodo.png, img/blindopodo_espalda.png).
+MOVS.rueda_blindada = { nombre: 'Rueda Blindada', tipo: 'ACERO', pot: 80, prec: 100, pp: 15, subeDef: true, ruedaBlindada: true };
+HABILIDADES.corazaHumeda = { nombre: 'Coraza Húmeda', ef: 'corazaHumeda', desc: 'La humedad de su caparazón le baja a la mitad el daño de Fuego (y mucho más con lluvia o nieve).' };
 Object.assign(ESPECIES, {
   bolitan: {
-    nombre: 'Bolitán', tipos: ['TIERRA'], base: { ps: 50, atk: 55, def: 80, vel: 35 }, captura: 190, exp: 62,
-    desc: 'el tatú bolita del pantano: cuando se asusta se cierra como una pelota de barro',
-    evo: { nivel: 36, a: 'blindopodo' },
-    movs: [[1, 'embestida'], [1, 'bolita'], [5, 'revolcon'], [10, 'mordisco'], [15, 'disparo_lodo'], [20, 'garra_metal'], [26, 'pedrada'], [32, 'reflejo']],
-    sprite: [
-      ['e', 16, 29, 11, 1.5, '#4a3a2a', 's'],
-      ['r', 9, 24, 4, 5, '#c89a8a'], ['r', 20, 24, 4, 5, '#c89a8a'], // patitas
-      ['d', 9, 28, '#4a3020'], ['d', 22, 28, '#4a3020'],
-      ['p', [[24, 21], [30, 25], [29, 26], [23, 24]], '#b89a60'], // colita
-      ['e', 17, 18, 10, 8.5, '#c8a868'], // caparazón
-      ['r', 10, 10, 1.5, 17, '#7a6038', 'c'], ['r', 14, 10, 1.5, 17, '#7a6038', 'c'],
-      ['r', 18, 10, 1.5, 17, '#7a6038', 'c'], ['r', 22, 10, 1.5, 17, '#7a6038', 'c'], // bandas
-      ['e', 17, 13, 7, 2.5, '#e0c890', 'sc'], // brillo
-      ['d', 12, 16, '#e8d8a8'], ['d', 16, 15, '#e8d8a8'], ['d', 20, 16, '#e8d8a8'], ['d', 24, 17, '#e8d8a8'],
-      ['p', [[9, 15], [3, 19], [2, 22], [9, 24]], '#d0a898'], // carita
-      ['p', [[6, 14], [9, 10], [10, 15]], '#c08878'], // oreja
-      ['e', 6, 18.5, 1.1, 1.1, '#201010', 's'], ['d', 2, 22, '#5a3030'],
-      ['d', 13, 27, '#6a5a3a'], ['d', 19, 28, '#6a5a3a'], // barro
-    ],
+    nombre: 'Bolitán', tipos: ['BICHO'], base: { ps: 50, atk: 55, def: 85, vel: 40 }, captura: 190, exp: 62,
+    desc: 'el bicho bolita de chapa vieja: vive bajo las piedras húmedas y si se asusta se enrolla y rueda cuesta abajo',
+    evo: { nivel: 26, a: 'blindopodo' },
+    movs: [[1, 'embestida'], [1, 'bolita'], [5, 'aguijon'], [9, 'revolcon'], [13, 'garra_metal'], [17, 'picadura'], [21, 'mordisco'], [25, 'reflejo']],
+    sprite: [['e', 16, 20, 10, 8, '#a8b0b8']],
   },
   blindopodo: {
-    nombre: 'Blindópodo', tipos: ['TIERRA', 'ACERO'], base: { ps: 90, atk: 105, def: 135, vel: 40 }, captura: 45, exp: 225,
-    desc: 'un gliptodonte gigante con caparazón de placas de acero y una cola-maza que rompe montañas',
-    movs: [[1, 'embestida'], [1, 'bolita'], [5, 'revolcon'], [10, 'mordisco'], [15, 'disparo_lodo'], [20, 'garra_metal'], [26, 'pedrada'], [32, 'reflejo'], [36, 'derrumbe'], [44, 'cabeza_hierro'], [54, 'terremoto']],
-    sprite: [
-      ['e', 16, 30, 15, 1.6, '#3a3a44', 's'],
-      ['r', 7, 23, 5, 7, '#5a5a66'], ['r', 21, 23, 5, 7, '#5a5a66'], // patas
-      ['r', 7, 28, 5, 2, '#3a3a44'], ['r', 21, 28, 5, 2, '#3a3a44'],
-      ['e', 17, 16, 12, 10, '#7a8aa8'], // caparazón de acero
-      ['e', 17, 13, 9, 5, '#a8b8d0', 'sc'],
-      ['e', 11, 12, 2.2, 2.2, '#4a5878', 's'], ['e', 17, 9, 2.2, 2.2, '#4a5878', 's'], ['e', 23, 12, 2.2, 2.2, '#4a5878', 's'],
-      ['e', 13, 18, 2.2, 2.2, '#4a5878', 's'], ['e', 20, 18, 2.2, 2.2, '#4a5878', 's'], ['e', 26, 17, 1.8, 1.8, '#4a5878', 's'],
-      ['d', 11, 11, '#e8f0ff'], ['d', 17, 8, '#e8f0ff'], ['d', 23, 11, '#e8f0ff'], // remaches
-      ['r', 5, 23, 24, 2, '#8a6a4a'], // borde de barro
-      ['p', [[27, 20], [30, 21], [30, 24], [27, 24]], '#6a7080'], // cola
-      ['e', 29.5, 22, 2.4, 2.4, '#8a92a8'], ['d', 31, 20, '#d0d8e8'], ['d', 31, 24, '#d0d8e8'], ['d', 29, 19, '#d0d8e8'], // maza con púas
-      ['p', [[7, 15], [1, 18], [0, 22], [7, 23]], '#9a8a7a'], // cabeza
-      ['p', [[2, 15], [8, 13], [8, 17], [2, 17]], '#5a6a88'], // casco
-      ['e', 4, 19, 1.1, 1.1, '#f0e040', 's'], ['d', 0, 21, '#3a2a1a'],
-    ],
+    nombre: 'Blindópodo', tipos: ['BICHO', 'ACERO'], base: { ps: 85, atk: 110, def: 140, vel: 60 }, captura: 45, exp: 225,
+    desc: 'el bicho bolita blindado: enrollado, las placas de su lomo engranan como una rueda y tritura rocas a más de 100 km/h',
+    movs: [[1, 'embestida'], [1, 'bolita'], [5, 'aguijon'], [9, 'revolcon'], [13, 'garra_metal'], [17, 'picadura'], [21, 'mordisco'], [25, 'reflejo'], [26, 'rueda_blindada'], [34, 'cabeza_hierro'], [42, 'aguijon_dragon'], [50, 'martillo_forja']],
+    sprite: [['e', 16, 20, 12, 8, '#7a8a90']],
   },
 });
 Object.assign(HAB_ESPECIE, {
-  bolitan: { n: ['caparazon', 'robustez'], o: 'terruno' },
-  blindopodo: { n: ['caparazon', 'robustez'], o: 'terruno' },
+  bolitan: { n: ['impulso'], o: 'robustez' },
+  blindopodo: { n: ['impulso'], o: 'corazaHumeda' },
 });
 for (const id of ['bolitan', 'blindopodo']) {
+  const h = HAB_ESPECIE[id];
+  ESPECIES[id].habs = h.n;
+  ESPECIES[id].habOculta = h.o || null;
+}
+
+// ===== LUMIFAE (pedido de Felipe, 07/12/2026) =====
+// Faeve evoluciona con la PIEDRA TRUENO en Lumifae: Eléctrico/Hada, todo ATAQUE y VELOCIDAD.
+// Eléctrico/Hada solo es débil a VENENO y TIERRA. El nombre sale de la historia de la presentación.
+Object.assign(ESPECIES, {
+  lumifae: {
+    nombre: 'Lumifae', tipos: ['ELECTRICO', 'HADA'], base: { ps: 65, atk: 115, def: 60, vel: 125 }, captura: 45, exp: 165,
+    desc: 'el zorrito de pelaje neón que eriza la cola y suelta chispas rosadas y amarillas',
+    movs: [[1, 'aranazo'], [1, 'encanto'], [6, 'brillo'], [12, 'chispazo'], [18, 'puno_voltio'], [24, 'polvo_lunar'], [30, 'danza_espada'], [36, 'patada_voltio'], [42, 'carantona'], [50, 'trueno']],
+    sprite: [
+      ['p', [[20, 20], [27, 13], [26, 17], [31, 11], [28, 22], [23, 25]], '#f8e040'], ['p', [[23, 19], [28, 15], [27, 21]], '#ff9ad8', 'c'], // cola de rayo
+      ['r', 10, 23, 3, 7, '#d8a020'], ['r', 18, 23, 3, 7, '#d8a020'],
+      ['e', 15, 21, 8, 5, '#f8d838'],
+      ['e', 14, 23, 5, 2.5, '#fff8d0', 's'],
+      ['e', 9, 15, 5, 4.5, '#ff80c8'], // melena neón
+      ['e', 7, 13, 4, 3.5, '#f8d838'],
+      ['p', [[0, 14], [4, 12], [4, 16]], '#f8d838'],
+      ['p', [[5, 10], [5, 3], [9, 9]], '#f8d838'], ['p', [[6, 9], [6, 5], [8, 9]], '#ff80c8', 'c'],
+      ['r', 4, 12, 2, 1.4, '#30a0f8'], ['d', 4, 11, '#ffffff'],
+      ['d', 2, 6, '#ffff80'], ['d', 13, 4, '#ff9ad8'], ['d', 29, 6, '#ffff80'], ['d', 24, 29, '#ff9ad8'], // chispas
+    ],
+  },
+});
+ESPECIES.faeve.evoPiedra = Object.assign({}, ESPECIES.faeve.evoPiedra, { piedraTrueno: 'lumifae' });
+OBJETOS.piedraTrueno.desc = 'Una piedra con un rayo adentro. Hace evolucionar a DYNACORE y a FAEVE (en LUMIFAE).';
+HAB_ESPECIE.lumifae = { n: ['veloEspejismo', 'electromotor'], o: 'impulso' };
+for (const id of ['lumifae']) {
   const h = HAB_ESPECIE[id];
   ESPECIES[id].habs = h.n;
   ESPECIES[id].habOculta = h.o || null;

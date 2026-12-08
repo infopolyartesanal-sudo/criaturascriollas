@@ -1337,7 +1337,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN BOLITÁN · 07/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN LUMIFAE · 07/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1429,6 +1429,10 @@ function calcularDanio(at, de, mv) {
   if (tieneEf(ha, 'templado') && mv.tipo === 'ACERO') extra *= 1.5;
   if (tieneEf(ha, 'cabezaRoca') && mv.tipo === 'ROCA') extra *= 1.2;
   if (tieneEf(hd, 'ignifugo') && mv.tipo === 'FUEGO') extra *= 0.5;
+  // CORAZA HÚMEDA (Blindópodo): Fuego a la mitad; con lluvia o nieve, solo un cuarto
+  if (tieneEf(hd, 'corazaHumeda') && mv.tipo === 'FUEGO') extra *= (bt.lluvia > 0 || bt.nieve > 0) ? 0.25 : 0.5;
+  // RUEDA BLINDADA: pega el doble si antes se hizo BOLITA
+  if (mv.ruedaBlindada && at.et && at.et.bolita) extra *= 2;
   if (tieneEf(hd, 'capaGlaciar') && (mv.tipo === 'FUEGO' || mv.tipo === 'PLANTA')) extra *= 0.5;
   if (tieneEf(hd, 'ilusion') && !de.et.golpeado) extra *= 0.5;
   return { danio: Math.max(1, Math.floor(base * stab * ef * (critico ? 1.5 : 1) * azarDanio * extra)), ef, critico };
@@ -1848,6 +1852,7 @@ async function ejecutarMov(at, de, slot, quien) {
     await decir(`¡${nombreBatalla(at)} se tomó unos mates y recuperó energía!`, { auto: 50 });
     return;
   }
+  if (slot.id === 'bolita' && at.et) at.et.bolita = true; // para RUEDA BLINDADA
   const [stat, signo] = [M.ef.slice(0, 3), M.ef[3]];
   let objetivo = signo === '+' ? at : de;
   if (signo === '-' && tieneEf(habDe(de), 'espejo') && !tieneEf(habDe(at), 'espejo')) {
@@ -1961,6 +1966,7 @@ async function alEntrar(m) {
 }
 async function despuesDelGolpe(at, de, M, danio = 0) {
   const ha = habDe(at), hd = habDe(de);
+  if (M.subeDef && at.ps > 0 && (at.et.def || 0) < 6) await cambiarEtapa(at, 'def', 1); // RUEDA BLINDADA
   if (tieneEf(ha, 'colectorAlmas') && at.ps > 0 && at.ps < at.psMax && danio > 0) {
     await anunciarHab(at);
     at.ps = Math.min(at.psMax, at.ps + Math.max(1, Math.floor(danio / 4)));
