@@ -247,6 +247,7 @@ function dibujarFondoBatalla() {
   else if (bt.nieve > 0) { g.addColorStop(0, '#d8e8f8'); g.addColorStop(1, '#f0f8ff'); }
   else { g.addColorStop(0, '#a8d8f8'); g.addColorStop(0.55, '#e8f4f0'); g.addColorStop(1, '#f8f0c8'); }
   b.fillStyle = g; b.fillRect(0, 0, W, H);
+  cieloClima(); // fenómenos nuevos (js/climas.js)
   // nubes que pasan despacito
   if (!(bt.lluvia > 0)) {
     b.fillStyle = 'rgba(255,255,255,0.75)';
@@ -311,6 +312,7 @@ function dibujarBatalla() {
   if (bt.lluvia > 0) { b.fillStyle = 'rgba(70,100,170,0.55)'; for (let i = 0; i < 40; i++) { const x = (i * 53 + tick * 3) % W, y = (i * 29 + tick * 6) % 112; b.fillRect(x, y, 1, 5); } }
   if (bt.nieve > 0) { b.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) { const x = (i * 41 + Math.round(Math.sin((tick + i * 20) / 18) * 4)) % W, y = (i * 23 + tick) % 112; b.fillRect(x, y, 2, 2); } }
   if (bt.sol > 0) { b.globalAlpha = 0.18 + 0.06 * Math.sin(tick / 20); b.fillStyle = '#fff0a0'; b.beginPath(); b.moveTo(0, 0); b.lineTo(70, 0); b.lineTo(0, 90); b.fill(); b.globalAlpha = 1; }
+  particulasClimaBatalla(b, 112); // fenómenos nuevos (js/climas.js)
   if (FX.tinteA > 0.01 && FX.tinte) { b.globalAlpha = FX.tinteA; b.fillStyle = FX.tinte; b.fillRect(0, 0, W, 112); b.globalAlpha = 1; }
 }
 

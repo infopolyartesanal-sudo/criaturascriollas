@@ -898,7 +898,7 @@ function descMov(M) {
   else if (M.ef === 'def+') extra = 'Sube su DEFENSA.';
   else if (M.ef === 'atk++') extra = 'Sube mucho su ATAQUE.';
   else if (M.ef === 'cura') extra = 'Recupera la mitad de sus PS.';
-  if (M.clima) extra = { sol: 'Trae un DÍA SOLEADO por 5 turnos.', lluvia: 'Hace LLOVER por 5 turnos.', nieve: 'Hace NEVAR por 5 turnos.' }[M.clima];
+  if (M.clima) extra = { sol: 'Trae un DÍA SOLEADO por 5 turnos.', lluvia: 'Hace LLOVER por 5 turnos.', nieve: 'Hace NEVAR por 5 turnos.' }[M.clima] || (CLIMAS[M.clima] && CLIMAS[M.clima].corto);
   if (M.campo) extra = 'Arma un ' + CAMPOS[M.campo].nombre + ' por 5 turnos.';
   if (M.prio) extra = (extra ? extra + ' ' : '') + 'Ataca primero.';
   return [p.join('   '), extra];
@@ -1337,7 +1337,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN REGISTRO COMPLETO · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN FENÓMENOS · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1425,6 +1425,7 @@ function calcularDanio(at, de, mv) {
   if (bt.nieve > 0 && mv.tipo === 'HIELO') extra *= 1.3;
   if (bt.nieve > 0 && tiposDe(de).includes('HIELO')) extra *= 0.75; // con nieve, las de Hielo aguantan mejor
   extra *= multCampo(mv.tipo);
+  extra *= multClima(mv.tipo, de); // fenómenos nuevos (js/climas.js)
   if (tieneEf(ha, 'filoRecio') && mv.corta) extra *= 1.5;
   if (tieneEf(ha, 'templado') && mv.tipo === 'ACERO') extra *= 1.5;
   if (tieneEf(ha, 'cabezaRoca') && mv.tipo === 'ROCA') extra *= 1.2;
@@ -1753,7 +1754,7 @@ async function ejecutarMov(at, de, slot, quien) {
   if (M.pot && M.tipo === 'NORMAL' && tieneEf(habDe(at), 'refrigeracion')) M = Object.assign({}, M, { tipo: 'HIELO', pot: Math.round(M.pot * 1.2), _refri: true });
   if (slot.id !== 'forcejeo') slot.pp--;
   await decir(`¡${nombreBatalla(at)} usó ${M.nombre.toUpperCase()}!`, { auto: 34 });
-  if (!(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= M.prec) { await animFalla(at, de); await decir('¡Pero falló!', { auto: 40 }); return; }
+  if (!(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= precClima(M, at)) { await animFalla(at, de); await decir('¡Pero falló!', { auto: 40 }); return; }
   if (M._refri) { await anunciarHab(at); await decir('¡El ataque se volvió de HIELO!', { auto: 40 }); }
   if (!M.clima && !M.campo) await animarAtaque(at, de, M, slot.id); // efecto del ataque según su tipo (js/animacion.js)
   if (M.clima || M.campo) { // movimientos de CLIMA y de CAMPO
@@ -1945,7 +1946,7 @@ async function alEntrar(m) {
     await anunciarHab(m); await cambiarEtapa(m, 'vel', 1);
   } else if (tieneEf(h, 'nevada')) {
     await anunciarHab(m);
-    bt.nieve = 5; bt.sol = 0; bt.lluvia = 0;
+    limpiarClimas(); bt.nieve = 5;
     await decir('¡Se desató una tormenta de nieve! Los ataques de Hielo pegan más.', { auto: 60 });
   } else if (tieneEf(h, 'acoso')) {
     if (!otro || otro.ps <= 0) { m.et.entro = false; return; }
@@ -1956,11 +1957,11 @@ async function alEntrar(m) {
     }
   } else if (tieneEf(h, 'llovizna')) {
     await anunciarHab(m);
-    bt.lluvia = 5; bt.sol = 0; bt.nieve = 0;
+    limpiarClimas(); bt.lluvia = 5;
     await decir('¡Se largó a llover! Los ataques de Agua pegan más y los de Fuego, menos.', { auto: 60 });
   } else if (tieneEf(h, 'sequia')) {
     await anunciarHab(m);
-    bt.sol = 5; bt.lluvia = 0; bt.nieve = 0;
+    limpiarClimas(); bt.sol = 5;
     await decir('¡Salió un sol que raja la tierra! Los ataques de Fuego, Tierra y Roca pegan más.', { auto: 60 });
   } else if (tieneEf(h, 'humedal')) {
     await anunciarHab(m);
@@ -2015,6 +2016,7 @@ async function despuesDelGolpe(at, de, M, danio = 0) {
   }
 }
 async function finDeTurno() {
+  await finTurnoClima(); // fenómenos nuevos (js/climas.js)
   if (bt.sol > 0 && --bt.sol === 0) await decir('El sol fuerte se fue.', { auto: 45 });
   if (bt.lluvia > 0 && --bt.lluvia === 0) await decir('Dejó de llover.', { auto: 45 });
   if (bt.nieve > 0 && --bt.nieve === 0) await decir('Paró de nevar.', { auto: 45 });
@@ -2330,7 +2332,8 @@ function dibujar() {
   sc.drawImage(buf, 0, 0, pantalla.width, pantalla.height);
   sc.setTransform(ESC, 0, 0, ESC, 0, 0);
   sc.imageSmoothingEnabled = false;
-  if (S.escena === 'mundo') { pintarCapa(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
+  if (S.escena === 'mundo' && typeof dibujarClimaMundo === 'function') { pintarCapa(); dibujarClimaMundo(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
+  else if (S.escena === 'mundo') { pintarCapa(); sc.imageSmoothingEnabled = false; if (ui.flash) { sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, W, H); } }
   if (ui.creditos) dibujarCreditos();
   if (S.escena === 'titulo') uiTitulo();
   if (S.escena === 'batalla') uiBatalla();
@@ -3017,7 +3020,7 @@ function multCampo(tipo) {
 }
 async function ponerClima(clima, callado, turnos = 5) {
   if (bt[clima] > 0 && !callado) { await decir(`¡Pero ya hay ${CLIMAS[clima].nombre}!`, { auto: 45 }); return; }
-  bt.sol = 0; bt.lluvia = 0; bt.nieve = 0;
+  limpiarClimas();
   bt[clima] = turnos;
   await decir(CLIMAS[clima].inicio, { auto: 60 });
 }

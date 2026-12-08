@@ -45,6 +45,13 @@ Antes: https://criaturascriollas.netlify.app
 - `js/registro_insp.js`: la INSPIRACIÓN ARGENTINA de cada criatura (`INSPIRACION`), un texto por especie que Felipe puede cambiar.
 - Premios de la Profe Ceibo al abrir el registro: 20, 50, 100 y 150 atrapadas, y al completarlo te da el DIPLOMA y el AMULETO BRILLO (con él, 1 de cada 20 salvajes sale SHINY).
 
+## Fenómenos naturales
+
+- `js/climas.js`: además de SOL, LLUVIA y NIEVE hay 7 fenómenos argentinos: VIENTO ZONDA, SUDESTADA, NIEBLA, VIENTO BLANCO, TORMENTA DE ARENA, TORMENTA ELÉCTRICA y GRANIZO. En la batalla hay uno solo a la vez.
+- Son movimientos que enseña el TUTOR y duran 5 turnos: Viento Zonda, Sudestada, Niebla, Viento Blanco, Tormenta de Arena, Tormenta Eléctrica y Granizada.
+- Cada lugar puede tener su fenómeno (`FENOMENO_LUGAR`). Se ve mientras caminás por el mapa y al pelear ahí se activa durante toda la batalla.
+- Los efectos y los números de cada fenómeno están en la tabla `FENOMENOS`.
+
 ## Publicar
 
 ```

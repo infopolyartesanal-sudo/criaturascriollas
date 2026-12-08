@@ -524,7 +524,7 @@ async function batallaPvP(equipoRival, nombreRival, semilla, rivalId) {
 async function sincronizarPvP(turno, rivales, soyDueno, rivalId) {
   const foto = (eq, act) => ({ ps: eq.map(m => m.ps), act: eq.indexOf(act), et: { ...act.et } });
   if (soyDueno) {
-    mpEnviar({ tipo: 'estado', para: rivalId, turno, d: foto(S.equipo, bt.yo), i: foto(rivales, bt.rival), sol: bt.sol || 0, lluvia: bt.lluvia || 0, nieve: bt.nieve || 0 });
+    mpEnviar({ tipo: 'estado', para: rivalId, turno, d: foto(S.equipo, bt.yo), i: foto(rivales, bt.rival), cl: estadoClimas() });
     return true;
   }
   const e = await mpEsperar(m => m.tipo === 'estado' && m.turno === turno && m.de === rivalId, 60, rivalId);
@@ -536,7 +536,7 @@ async function sincronizarPvP(turno, rivales, soyDueno, rivalId) {
   };
   aplicar(S.equipo, e.i, 'y');
   aplicar(rivales, e.d, 'r');
-  bt.sol = e.sol; bt.lluvia = e.lluvia; bt.nieve = e.nieve;
+  if (e.cl) Object.assign(bt, e.cl);
   return true;
 }
 
@@ -606,13 +606,13 @@ async function batallaCoop(o, amigoId, equipoAmigo, nombreAmigo, semilla, soyDue
       const foto = eq => eq.map(m => m.ps);
       if (soyDueno) {
         mpEnviar({ tipo: 'coopEst', para: amigoId, turno: t, rivales: foto(bt.equipoRival), mios: foto(S.equipo), suyos: foto(aliados),
-          sol: bt.sol || 0, lluvia: bt.lluvia || 0, nieve: bt.nieve || 0 });
+          cl: estadoClimas() });
       } else {
         const e = await mpEsperar(m => m.tipo === 'coopEst' && m.turno === t && m.de === amigoId, 60, amigoId);
         if (e) {
           const poner = (eq, ps) => ps.forEach((v, i) => { if (eq[i]) { eq[i].ps = v; eq[i]._psv = v; } });
           poner(bt.equipoRival, e.rivales); poner(aliados, e.mios); poner(S.equipo, e.suyos);
-          bt.sol = e.sol; bt.lluvia = e.lluvia; bt.nieve = e.nieve;
+          if (e.cl) Object.assign(bt, e.cl);
           await revisarCaidos();
         }
       }
