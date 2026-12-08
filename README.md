@@ -88,6 +88,22 @@ Menú → Equipo → criatura → MOVIMIENTOS.
 - Juntos se ven en el mapa (posición cada 0,4 s). Si están a 3 baldosas o menos, aparece PELEAR en el menú.
 - Peleas entre amigos (`batallaPvP`): cada uno manda su acción por turno; el azar usa una semilla compartida (`azar()` en juego.js) y el dueño manda el estado al final de cada turno. No gastan energía ni dan experiencia; no se usan objetos.
 
+## Mapa general (js/mapa_general.js)
+
+- Se abre desde MENÚ → MAPA (o con el objeto MAPA de la mochila).
+- Con las flechas elegís un lugar y a la derecha aparece la ficha de ese lugar:
+  - tipo (pueblo, ruta, desvío, templo o Liga) y si ya lo visitaste;
+  - el gimnasio del lugar y si lo ganaste;
+  - guardianes y misiones de a dos;
+  - misiones en curso;
+  - criaturas atrapadas sobre el total, y las que faltan (las que no viste salen como ???).
+- Marcas en el mapa:
+  - puntos claros: lugares visitados; puntos grises: sin visitar;
+  - rombos: desvíos y lugares secretos; triángulos: templos;
+  - círculo dorado o rojo: gimnasio ganado o sin ganar; estrella: la Liga;
+  - puntito verde que titila: faltan criaturas por atrapar; "!" amarillo: misión en curso.
+- Los lugares visitados se guardan en `S.flags.visitados`. En las partidas viejas se calculan a partir de los entrenadores a los que ya les ganaste.
+
 ## Más multijugador (js/multi2.js)
 
 - MENÚ → MULTIJUGADOR, con la sala abierta:

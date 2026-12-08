@@ -211,7 +211,7 @@ async function elegir(opciones, op = {}) {
 function dibujarMenu() {
   const m = ui.menu; if (!m) return;
   const filas = Math.ceil(m.opciones.length / m.cols);
-  const fh = filas > 9 ? 13 : 16; // menús largos: renglones más juntos para que entren en la pantalla
+  const fh = filas > 11 ? 12 : filas > 9 ? 13 : 16; // menús largos: renglones más juntos para que entren en la pantalla
   const h = filas * fh + 12;
   caja(m.x, m.y, m.w, h, 'normal');
   const cw = (m.w - 12) / m.cols;
@@ -458,6 +458,7 @@ async function viajar(sal) {
   if (MAPAS[sal.a].exterior && !(MAPAS[antes] && MAPAS[antes].nombre === MAPAS[sal.a].nombre)) {
     S.cartelLugar = { t: 110, txt: MAPAS[sal.a].nombre };
   }
+  if (typeof marcarVisitado === 'function') marcarVisitado(); // MAPA GENERAL (js/mapa_general.js)
   await esperar(2);
   await fundido(0, 8);
 }
@@ -588,13 +589,14 @@ async function encuentroSalvaje() {
 // ---------- Menú principal ----------
 async function menuPrincipal() {
   while (true) {
-    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', 'MISIONES', ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', 'OPCIONES', 'CERRAR'];
+    const ops = [...(mpConAmigo() && amigoCerca() ? ['PELEAR'] : []), 'EQUIPO', 'MOCHILA', 'REGISTRO', 'MISIONES', ...(S.bolsa.mapa ? ['MAPA'] : []), ...(S.bolsa.bici ? [S.bici ? 'BAJAR BICI' : 'BICICLETA'] : []), 'MULTIJUGADOR', 'GUARDAR', 'VOLVER ATRÁS', 'OPCIONES', 'CERRAR'];
     const op = ops[await elegir(ops, { x: 140, y: 4, w: 96 })];
     if (op === 'PELEAR') { await retarAmigo(); return; }
     if (op === 'MULTIJUGADOR') { await menuMultijugador(); continue; }
     if (op === 'VOLVER ATRÁS') { await volverAtras(); continue; }
     if (op === 'REGISTRO') { await pantallaRegistro(); continue; }
     if (op === 'MISIONES') { await pantallaMisiones(); continue; }
+    if (op === 'MAPA') { await pantallaMapa(); continue; }
     if (op === 'BICICLETA' || op === 'BAJAR BICI') { await usarBici(); if (S.bici) return; continue; }
     if (op === 'OPCIONES') {
       while (true) {
@@ -1341,7 +1343,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MULTIJUGADOR+ · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN MAPA GENERAL · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
