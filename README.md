@@ -52,13 +52,20 @@ Antes: https://criaturascriollas.netlify.app
 - Cada lugar puede tener su fenómeno (`FENOMENO_LUGAR`). Se ve mientras caminás por el mapa y al pelear ahí se activa durante toda la batalla.
 - Los efectos y los números de cada fenómeno están en la tabla `FENOMENOS`.
 
-## Misiones secundarias
+## Misiones (historia y opcionales)
 
-- `js/misiones.js`: 9 misiones por la Argentina. Se ven en Menú → MISIONES, donde las que no empezaste dicen a qué pueblo ir.
-- Las personas, las criaturas perdidas y las cosas enterradas se ubican solas en cada mapa (`lugarLibre`) sin tapar caminos ni puertas.
-- El DETECTOR pita cuando hay algo enterrado cerca. Para desenterrarlo, hay que caminar encima.
-- Premios: criaturas especiales (shiny o con su habilidad oculta) y objetos exclusivos: DETECTOR, AMULETO DE LA SUERTE (+50% de plata) y TERMO DE LA ABUELA (cura a todo el equipo y se vuelve a llenar caminando).
-- Al terminar todas: MEDALLA DE EXPLORADOR y un CONDORITO shiny.
+- `js/misiones.js`, Menú → MISIONES. ★ = misión de la HISTORIA (obligatoria).
+- 6 misiones de la historia, una por clan (1ª vuelta). Al llegar al pueblo el clan arma lío, y hay que seguirlo hasta su escondite, donde están el RECLUTA y el JEFE con su adivinanza:
+  - CLAN MENTE: en Villa Serrana te roban una criatura (si tenés CONDORITO, ese) y a Pirucha. Escondite: Quebrada del Condorito.
+  - CLAN ALMA: la Luz Mala de Tafí. Escondite: Valles Calchaquíes.
+  - CLAN PODER: el lobizón de Villa Camalote. Escondite: Esteros del Iberá.
+  - CLAN REALIDAD: el derrumbe de Puerto Wanda. Escondite: Minas de Wanda.
+  - CLAN ESPACIO: la lente del Dr. Moreno en Bariloche. Escondite: Lago Nahuel Huapi.
+  - CLAN TIEMPO: el reloj de la estación de Jacobacci. Escondite: Línea Sur.
+- Son obligatorias porque la puerta del TEMPLO de cada clan no se abre hasta ganarle en el escondite.
+- 5 misiones opcionales: fósiles, vasija de Quilmes, criaturas extrañas, pichón perdido y carta a Tilcara.
+- El DETECTOR pita cuando hay algo enterrado cerca.
+- Premios: criaturas especiales (shiny o con su habilidad oculta) y objetos exclusivos (AMULETO DE LA SUERTE, TERMO DE LA ABUELA). Al terminar todas: MEDALLA DE EXPLORADOR y un CONDORITO shiny.
 
 ## Publicar
 
