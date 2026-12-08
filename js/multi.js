@@ -104,7 +104,10 @@ function mpRecibir(m) {
         if (q.mapa !== m.mapa) { q.vx = undefined; q.vy = undefined; }
         Object.assign(q, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, vel: m.v || 2, bici: !!m.b, nombre: m.nombre }); }
       return;
-    case 'reto': case 'coopInvita':
+    case 'palanca': // misiones de a dos: se anota ENSEGUIDA cuándo tocó su estatua (js/multi2.js)
+      if (j) { (MP.palancas = MP.palancas || {})[m.mision + ':' + m.cual] = { t: Date.now(), de: m.de }; MP.eventos.push(m); }
+      return;
+    case 'reto': case 'coopInvita': case 'cambioInvita': case 'torneo': case 'torneoRes':
       if (j) MP.eventos.push(m);
       return;
     case 'chau':
@@ -195,11 +198,13 @@ async function atenderMP() {
     await decir(`¡${ev.nombre} entró a la sala!`);
   } else if (ev.tipo === 'reto') {
     if (!S.equipo.some(m => m.ps > 0)) { mpEnviar({ tipo: 'retoResp', para: ev.de, ok: false }); await decir(`${ev.nombre} te desafió, pero tus criaturas no tienen energía.`); return; }
-    const si = await siNo(`¡${ev.nombre} te desafía a un duelo! ¿Aceptás?`);
+    const si = ev.torneo ? true : await siNo(`¡${ev.nombre} te desafía a un duelo! ¿Aceptás?`);
+    if (ev.torneo) await decir(`¡TORNEO! ${ev.nombre} te desafía. ¡A pelear!`);
     mpEnviar({ tipo: 'retoResp', para: ev.de, ok: si, equipo: copiaEquipo() });
-    if (si) await batallaPvP(ev.equipo, ev.nombre, ev.semilla, ev.de);
+    if (si) { const res = await batallaPvP(ev.equipo, ev.nombre, ev.semilla, ev.de); if (ev.torneo) torneoReportar(res, ev.de); }
   } else if (ev.tipo === 'coopInvita') {
     await aceptarCoop(ev);
+  } else if (typeof atenderMP2 === 'function' && await atenderMP2(ev)) { // intercambios, torneos y misiones de a dos (js/multi2.js)
   } else if (ev.tipo === 'seFue') {
     await decir(ev.corte ? `Se cortó la conexión con ${ev.nombre}.` : `${ev.nombre} se fue de la sala.`);
   } else if (ev.tipo === 'cerro') {
@@ -229,9 +234,13 @@ async function menuMultijugador() {
   const otros = Object.values(MP.jugadores).map(j => j.nombre);
   const estado = otros.length ? `En la sala (${cuantosEnSala()}/${MAX_SALA}): ${otros.join(', ')}.` : 'Tu sala está abierta. Esperando amigos...';
   await decir(`${estado} SIGNO: ${MP.signo.map(nombreTipo).join(' ')} · CLAVE: ${MP.clave}`, { mantener: true });
-  const r = await elegir(['SEGUIR', 'SALIR DE LA SALA'], { x: 116, y: 60, w: 120 });
+  const ops = [...(amigoCerca() ? ['INTERCAMBIAR'] : []), ...(otros.length ? ['IR CON UN AMIGO'] : []), ...(otros.length ? ['TORNEO'] : []), 'SEGUIR', 'SALIR DE LA SALA'];
+  const op = ops[await elegir(ops, { x: 116, y: 40, w: 120 })];
   ui.dialogo = null;
-  if (r === 1) { mpSalir(); await decir('Saliste de la sala.'); }
+  if (op === 'SALIR DE LA SALA') { mpSalir(); await decir('Saliste de la sala.'); }
+  else if (op === 'INTERCAMBIAR') await intercambiar();
+  else if (op === 'IR CON UN AMIGO') await irConAmigo();
+  else if (op === 'TORNEO') await menuTorneo();
 }
 async function pedirNombre() {
   if (S.flags.nombreJugador) return true;
@@ -551,10 +560,10 @@ function equipoClan(o) { return [...o.recluta, ...o.jefe].map(([id, l]) => crear
 function limpiarCopia(eq) { return eq.map(m => { delete m.et; for (const k of Object.keys(m)) if (k[0] === '_') delete m[k]; return m; }); }
 
 async function invitarCoop(j, o) {
-  const c = CLANES[o.clan];
+  const c = o.clan ? CLANES[o.clan] : { nombre: o.nombre };
   const semilla = Math.floor(Math.random() * 2 ** 31);
-  const rivales = equipoClan(o);
-  mpEnviar({ tipo: 'coopInvita', para: j.id, clave: o.clan + o.vez, equipo: copiaEquipo(), rivales: JSON.parse(JSON.stringify(rivales)), semilla });
+  const rivales = o.rivales ? o.rivales() : equipoClan(o);
+  mpEnviar({ tipo: 'coopInvita', para: j.id, clave: o.clave || o.clan + o.vez, equipo: copiaEquipo(), rivales: JSON.parse(JSON.stringify(rivales)), semilla });
   await decir(`Le pediste ayuda a ${j.nombre} contra el ${c.nombre}. Esperando...`, { mantener: true });
   const r = await mpEsperar(m => m.tipo === 'coopResp' && m.de === j.id, 40, j.id);
   ui.dialogo = null;
@@ -562,9 +571,9 @@ async function invitarCoop(j, o) {
   return await batallaCoop(o, j.id, r.equipo, j.nombre, semilla, true, rivales);
 }
 async function aceptarCoop(ev) {
-  const o = ENCUENTROS_CLANES.find(e => e.clan + e.vez === ev.clave);
+  const o = (typeof GUARDIANES !== 'undefined' && GUARDIANES.find(g => g.clave === ev.clave)) || ENCUENTROS_CLANES.find(e => e.clan + e.vez === ev.clave);
   if (!o) return;
-  const c = CLANES[o.clan];
+  const c = o.clan ? CLANES[o.clan] : { nombre: o.nombre };
   if (!S.equipo.some(m => m.ps > 0)) { mpEnviar({ tipo: 'coopResp', para: ev.de, ok: false }); await decir(`${ev.nombre} te pidió ayuda contra el ${c.nombre}, pero tus criaturas no tienen energía.`); return; }
   const si = await siNo(`¡${ev.nombre} te pide ayuda contra el ${c.nombre}! ¿Pelean juntos?`);
   mpEnviar({ tipo: 'coopResp', para: ev.de, ok: si, equipo: copiaEquipo() });
@@ -572,7 +581,7 @@ async function aceptarCoop(ev) {
 }
 
 async function batallaCoop(o, amigoId, equipoAmigo, nombreAmigo, semilla, soyDueno, rivales) {
-  const c = CLANES[o.clan];
+  const c = o.clan ? CLANES[o.clan] : { nombre: o.nombre, palJefe: null };
   const aliados = limpiarCopia(equipoAmigo);
   const coop = {
     aliados, soyDueno, nombreAmigo, rng: semillaAzar(semilla), equipoRival: rivales, miRemp: -1,
@@ -620,9 +629,11 @@ async function batallaCoop(o, amigoId, equipoAmigo, nombreAmigo, semilla, soyDue
   };
   MP.duelo = amigoId;
   const nombre = `${c.nombre}`;
-  const r = await batalla({ entrenador: { nombre, pal: PAL[c.palJefe], equipo: [] }, coop });
+  const r = await batalla({ entrenador: { nombre, pal: o.clan ? PAL[c.palJefe] : (o.pal || PAL.guarda), equipo: [] }, coop });
   MP.duelo = null;
-  if (r === 'gana') {
+  if (r === 'gana' && o.alGanar) { await o.alGanar(nombreAmigo); guardar(); }
+  else if (r === 'pierde' && o.alGanar) await decir(`¡${o.nombre} fue demasiado fuerte! Curen a sus criaturas y vuelvan a intentarlo.`);
+  else if (r === 'gana') {
     S.flags['ent_' + o.idR] = true; S.flags['ent_' + o.idJ] = true;
     const jefe = MAPAS[o.mapa].npcs.find(n => n.id === o.idJ);
     if (jefe && jefe._gana) await decir(jefe._gana);

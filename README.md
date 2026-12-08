@@ -88,6 +88,16 @@ Menú → Equipo → criatura → MOVIMIENTOS.
 - Juntos se ven en el mapa (posición cada 0,4 s). Si están a 3 baldosas o menos, aparece PELEAR en el menú.
 - Peleas entre amigos (`batallaPvP`): cada uno manda su acción por turno; el azar usa una semilla compartida (`azar()` en juego.js) y el dueño manda el estado al final de cada turno. No gastan energía ni dan experiencia; no se usan objetos.
 
+## Más multijugador (js/multi2.js)
+
+- MENÚ → MULTIJUGADOR, con la sala abierta:
+  - INTERCAMBIAR: con un amigo al lado. Cada uno elige una criatura y los dos tienen que aceptar.
+  - IR CON UN AMIGO: aparecés al lado de un amigo, esté donde esté.
+  - TORNEO: lo arma el dueño de la sala. Es de eliminación, con cruces al azar y pase directo si son impares. El campeón gana la COPA CRIOLLA.
+- EXPLORAR JUNTOS: con un amigo a 8 baldosas o menos, +25% de EXP y 1 de cada 40 salvajes es SHINY.
+- GUARDIANES (solo de a dos, combate en equipo): PAMPADÓN en la Llanura Pampeana, YAGUARABÁ en la Selva Misionera, GLACIORKA en el Estrecho de Magallanes y ANDIDÓN en el Ascenso al Aconcagua. Tienen 4 veces más vida y una escolta. Premio: una cría shiny y una Boleadora Maestra.
+- MISIONES DE A DOS: pares de estatuas que hay que tocar con menos de 10 segundos de diferencia. Están en el Jardín de la Mansión (gárgolas), el Glaciar Perito Moreno y las Ruinas de Quilmes.
+
 ## Balsa y pico
 
 - BALSA: la regala MAREA al ganar la 6ª insignia. Con ella el agua (`~`) se puede cruzar: Felipe se sube solo al caminar hacia el agua. Es obligatoria en la SALINA INUNDADA de la Ruta 21 y en la LAGUNA BRAVA.

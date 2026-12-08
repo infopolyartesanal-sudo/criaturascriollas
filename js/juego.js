@@ -1341,7 +1341,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN HISTORIA · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN MULTIJUGADOR+ · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1463,6 +1463,8 @@ async function batalla(op) {
   if (op.oculta && ESPECIES[equipoRival[0].id].habOculta) equipoRival[0].habSlot = 'o';
   // AMULETO BRILLO (premio por completar el REGISTRO): 1 de cada 20 salvajes es SHINY
   if (!ent && !op.todos && S.bolsa && S.bolsa.amuletoBrillo && Math.random() < 0.05) equipoRival[0].shiny = true;
+  // EXPLORANDO CON UN AMIGO cerca: 1 de cada 40 salvajes es SHINY (js/multi2.js)
+  if (!ent && !op.todos && typeof bonoEquipo === 'function' && bonoEquipo() > 1 && Math.random() < 0.025) equipoRival[0].shiny = true;
   // Contra TODO el equipo junto, el jefe tiene seis veces más vida
   if (op.todos) { const r = equipoRival[0]; r.psMax *= 6; r.ps = r.psMax; }
   bt = {
@@ -2082,7 +2084,7 @@ const MULT_EXP_ENTRENADOR = 1.6, MULT_EXP_SALVAJE = 1.2, REPARTO_EXP = 0.5;
 async function darExp() {
   const f = bt.rival, m = bt.yo;
   if (!m || m.ps <= 0) return;
-  const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE)));
+  const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE) * (typeof bonoEquipo === 'function' ? bonoEquipo() : 1)));
   await sumarExp(m, gana, true);
   const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < NIVEL_MAX);
   if (resto.length) {

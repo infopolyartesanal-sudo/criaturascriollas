@@ -9,7 +9,7 @@
 import base64, json, os, re
 
 RAIZ = os.path.dirname(os.path.abspath(__file__))
-ORDEN = ['sprites.js', 'imagenes.js', 'datos.js', 'mapas.js', 'musica.js', 'juego.js', 'registro_insp.js', 'registro.js', 'climas.js', 'misiones.js', 'multi.js', 'dobles.js', 'animacion.js', 'personajes.js', 'vista3d.js']
+ORDEN = ['sprites.js', 'imagenes.js', 'datos.js', 'mapas.js', 'musica.js', 'juego.js', 'registro_insp.js', 'registro.js', 'climas.js', 'misiones.js', 'multi.js', 'multi2.js', 'dobles.js', 'animacion.js', 'personajes.js', 'vista3d.js']
 
 
 def generar_imagenes():
