@@ -127,7 +127,7 @@ Menú → Equipo → criatura → MOVIMIENTOS.
   - IR CON UN AMIGO: aparecés al lado de un amigo, esté donde esté.
   - TORNEO: lo arma el dueño de la sala. Es de eliminación, con cruces al azar y pase directo si son impares. El campeón gana la COPA CRIOLLA.
 - EXPLORAR JUNTOS: con un amigo a 8 baldosas o menos, +25% de EXP y 1 de cada 40 salvajes es SHINY.
-- GUARDIANES (solo de a dos, combate en equipo): PAMPADÓN en la Llanura Pampeana, YAGUARABÁ en la Selva Misionera, GLACIORKA en el Estrecho de Magallanes y ANDIDÓN en el Ascenso al Aconcagua. Tienen 4 veces más vida y una escolta. Premio: una cría shiny y una Boleadora Maestra.
+- EVENTOS (solo en multijugador): con 2 o más jugadores en la sala, el dueño llama un EVENTO a los 2 minutos y después cada 6. Aparece un GUARDIÁN gigante al azar que dura 10 minutos y se enfrenta de a dos: PAMPADÓN en la Llanura Pampeana, YAGUARABÁ en la Selva Misionera, GLACIORKA en el Estrecho de Magallanes o ANDIDÓN en el Ascenso al Aconcagua. Tiene 4 veces más vida y una escolta, y de premio da una cría shiny y una Boleadora Maestra. Todos ven el aviso, y en MULTIJUGADOR aparece IR AL EVENTO. Jugando solo, los guardianes no aparecen.
 - MISIONES DE A DOS: pares de estatuas que hay que tocar con menos de 10 segundos de diferencia. Están en el Jardín de la Mansión (gárgolas), el Glaciar Perito Moreno y las Ruinas de Quilmes.
 
 ## Balsa y pico

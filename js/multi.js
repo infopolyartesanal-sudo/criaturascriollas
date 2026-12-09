@@ -118,6 +118,9 @@ function mpRecibir(m) {
     case 'palanca': // misiones de a dos: se anota ENSEGUIDA cuándo tocó su estatua (js/multi2.js)
       if (j) { (MP.palancas = MP.palancas || {})[m.mision + ':' + m.cual] = { t: Date.now(), de: m.de }; MP.eventos.push(m); }
       return;
+    case 'evento': // EVENTO de un guardián gigante (js/multi2.js)
+      if (j) { recibirEvento(m); MP.eventos.push(m); }
+      return;
     case 'reto': case 'coopInvita': case 'cambioInvita': case 'torneo': case 'torneoRes':
       if (j) MP.eventos.push(m);
       return;
@@ -248,11 +251,13 @@ async function menuMultijugador() {
   const otros = Object.values(MP.jugadores).map(j => j.nombre);
   const estado = otros.length ? `En la sala (${cuantosEnSala()}/${MAX_SALA}): ${otros.join(', ')}.` : 'Tu sala está abierta. Esperando amigos...';
   await decir(`${estado} SIGNO: ${MP.signo.map(nombreTipo).join(' ')} · CLAVE: ${MP.clave}`, { mantener: true });
-  const ops = [...(amigoCerca() ? ['INTERCAMBIAR'] : []), ...(otros.length ? ['IR CON UN AMIGO'] : []), ...(otros.length ? ['TORNEO'] : []), 'SEGUIR', 'SALIR DE LA SALA'];
+  if (typeof textoEvento === 'function' && textoEvento()) await decir(textoEvento());
+  const ops = [...(typeof eventoActivo === 'function' && eventoActivo() ? ['IR AL EVENTO'] : []), ...(amigoCerca() ? ['INTERCAMBIAR'] : []), ...(otros.length ? ['IR CON UN AMIGO'] : []), ...(otros.length ? ['TORNEO'] : []), 'SEGUIR', 'SALIR DE LA SALA'];
   const op = ops[await elegir(ops, { x: 116, y: 40, w: 120 })];
   ui.dialogo = null;
   if (op === 'SALIR DE LA SALA') { mpSalir(); await decir('Saliste de la sala.'); }
   else if (op === 'INTERCAMBIAR') await intercambiar();
+  else if (op === 'IR AL EVENTO') await irAlEvento();
   else if (op === 'IR CON UN AMIGO') await irConAmigo();
   else if (op === 'TORNEO') await menuTorneo();
 }

@@ -122,6 +122,7 @@ function dibujarMapaArg() {
     }
     if (v && faltanEn(id).length && parpadeo) { sc.fillStyle = '#20e060'; sc.fillRect(x + 2, y - 3, 2, 2); } // criaturas sin atrapar
     if (misionesEn(id).length) txt('!', x, y - 9, { t: 6, al: 'center', sombra: '#000', c: '#f8e040' });
+    if (typeof eventoActivo === 'function' && eventoActivo() && eventoActivo().mapa === id) txt('★', x, y - 10, { t: 7, al: 'center', sombra: '#000', c: parpadeo ? '#ff4040' : '#ffd040' }); // EVENTO
   }
   for (const [id, n] of GIMNASIOS_GEO) {
     const [x, y] = geoAPantalla(LUGAR_GEO[id]);
@@ -145,7 +146,7 @@ function dibujarMapaArg() {
   linea(v ? '✓ VISITADO' : 'TODAVÍA NO FUISTE', { c: v ? '#2a7a2a' : '#a05020', max: 1 });
   const gym = GIMNASIOS_GEO.find(g => g[0] === id);
   if (gym) linea(`GIMNASIO ${gym[1]}: ${S.flags['insignia' + gym[1]] ? '¡GANADO! ★' : 'sin ganar'}`, { c: S.flags['insignia' + gym[1]] ? '#a07000' : '#c03030', max: 1 });
-  if (typeof GUARDIANES !== 'undefined') for (const g of GUARDIANES) if (g.mapa === id) linea(`GUARDIÁN (de a dos): ${ESPECIES[g.especie].nombre.toUpperCase()}${S.flags['guard_' + g.id] ? ' ✓' : ''}`, { c: '#8040a0', max: 1 });
+  if (typeof GUARDIANES !== 'undefined') for (const g of GUARDIANES) if (g.mapa === id) linea(`${eventoActivo() === g ? '¡EVENTO AHORA!' : 'EVENTO (multijugador)'}: ${ESPECIES[g.especie].nombre.toUpperCase()}${S.flags['guard_' + g.id] ? ' ✓' : ''}`, { c: eventoActivo() === g ? '#c02020' : '#8040a0', max: 1 });
   if (typeof MISIONES_DOS !== 'undefined') for (const md of MISIONES_DOS) if (md.mapa === id) linea(`DE A DOS: ${md.nombre}${S.flags['dos_' + md.id] ? ' ✓' : ''}`, { c: '#8040a0', max: 1 });
   for (const mi of misionesEn(id)) linea('! ' + mi.nombre, { c: '#a06000', max: 1 });
 

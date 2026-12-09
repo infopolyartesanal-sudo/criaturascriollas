@@ -8,7 +8,7 @@
 //  TORNEO           el dueño de la sala arma un torneo de eliminación con todos; el campeón gana la COPA CRIOLLA
 // En el mundo:
 //  EXPLORAR JUNTOS  con un amigo a 8 baldosas o menos: +25% de EXP y 1 de cada 40 salvajes es SHINY
-//  GUARDIANES       4 criaturas gigantes que solo se pueden enfrentar de a DOS (combate en equipo)
+//  EVENTOS          con la sala llena, cada tanto aparece un GUARDIÁN gigante (solo en multijugador, de a DOS)
 //  MISIONES DE A DOS  pares de estatuas que hay que tocar AL MISMO TIEMPO (cada uno una)
 
 // ---------- Explorar juntos ----------
@@ -93,6 +93,7 @@ for (const g of GUARDIANES) {
     return [jefe, crearCriatura(g.escolta[0], g.escolta[1])];
   };
   g.alGanar = async (amigo) => {
+    if (MP.evento && MP.evento.id === g.id) MP.evento.vencido = true;
     await decir(`¡${amigo} y Felipe le ganaron juntos al ${g.nombre}!`);
     if (S.flags['guard_' + g.id]) { await decir('El guardián los saluda con respeto. ¡Ya se conocían!'); return; }
     S.flags['guard_' + g.id] = true;
@@ -100,14 +101,69 @@ for (const g of GUARDIANES) {
     await darCriaturaEspecial(g.especie, g.premio, { shiny: true, oculta: true });
     await recibirObj('boleadoraMaestra');
   };
-  ponerNPC(g.mapa, 'lejos', { id: 'guardian_' + g.id, criatura: g.especie, tam: 52, hablar: async () => {
-    await decir(g.texto);
+  // Solo aparece cuando hay un EVENTO de ese guardián en la sala (multijugador)
+  ponerNPC(g.mapa, 'lejos', { id: 'guardian_' + g.id, criatura: g.especie, tam: 52, visible: () => eventoActivo() === g && !MP.evento.vencido, hablar: async () => {
+    await decir(`¡EVENTO! ${g.texto}`);
     const j = mpConAmigo() ? amigoMasCerca(5) : null;
     if (!j) { await decir('Es DEMASIADO poderoso para enfrentarlo solo. Volvé con un AMIGO de tu sala (MENÚ → MULTIJUGADOR).'); return; }
     if (!S.equipo.some(m => m.ps > 0)) { await decir('Tus criaturas no tienen energía. ¡Curalas primero!'); return; }
     if (!await siNo(`¿Enfrentan JUNTOS al ${g.nombre} con ${j.nombre}?`)) return;
     await invitarCoop(j, g);
   } });
+}
+
+// ---------- EVENTOS: los guardianes aparecen solo en multijugador (pedido de Felipe, 08/12/2026) ----------
+// Con 2 o más jugadores en la sala, el DUEÑO "llama" un EVENTO: a los 2 minutos y después cada 6 minutos
+// aparece un guardián al azar en su lugar y dura 10 minutos (o hasta que le ganes). Todos ven el aviso.
+// El dueño lo vuelve a avisar cada 20 s, así se enteran también los que entran tarde a la sala.
+const EVENTO = { primero: 2 * 60 * 1000, cada: 6 * 60 * 1000, dura: 10 * 60 * 1000 };
+function eventoActivo() {
+  const e = MP.evento;
+  if (!e || !MP.canal || !mpConAmigo() || Date.now() > e.hasta) return null;
+  return GUARDIANES.find(g => g.id === e.id) || null;
+}
+function recibirEvento(m) { // llega el aviso del dueño (o lo arma el dueño mismo)
+  const nuevo = !MP.evento || MP.evento.n !== m.n;
+  if (nuevo) MP.evento = { id: m.id, n: m.n, hasta: Date.now() + m.queda, avisar: true };
+  else MP.evento.hasta = Date.now() + m.queda; // se corrige el tiempo que queda
+}
+setInterval(() => {
+  if (!MP.canal || MP.rol !== 'dueno') return;
+  const ahora = Date.now();
+  if (cuantosEnSala() < 2) { MP.evDesde = null; return; }
+  if (!MP.evDesde) MP.evDesde = ahora;
+  const e = MP.evento, sigue = e && ahora < e.hasta;
+  if (!sigue && ahora - MP.evDesde >= (MP.evN ? EVENTO.cada : EVENTO.primero) && ahora - (MP.evFin || 0) >= (MP.evN ? EVENTO.cada : 0)) {
+    const opciones = GUARDIANES.filter(g => !e || g.id !== e.id);
+    const g = opciones[Math.floor(Math.random() * opciones.length)];
+    MP.evN = (MP.evN || 0) + 1; MP.evFin = ahora + EVENTO.dura;
+    const m = { tipo: 'evento', id: g.id, n: MP.id + MP.evN, queda: EVENTO.dura };
+    recibirEvento(m); MP.eventos.push(m); mpEnviar(m); MP.evAviso = ahora;
+  } else if (sigue && ahora - (MP.evAviso || 0) > 20000) {
+    mpEnviar({ tipo: 'evento', id: e.id, n: e.n, queda: e.hasta - ahora }); MP.evAviso = ahora;
+  }
+}, 2000);
+async function avisarEvento() {
+  const g = eventoActivo(); if (!g || !MP.evento.avisar) return false;
+  MP.evento.avisar = false;
+  for (let i = 0; i < 2; i++) { ui.flash = 1; await esperar(2); ui.flash = 0; await esperar(3); }
+  await decir(`¡¡EVENTO!! ¡Apareció el ${g.nombre} en ${MAPAS[g.mapa].nombre}!`);
+  await decir('Solo se puede enfrentar DE A DOS y se va en 10 minutos. ¡Vayan juntos! (MENÚ → MULTIJUGADOR → IR AL EVENTO)');
+  return true;
+}
+async function irAlEvento() {
+  const g = eventoActivo(); if (!g) { await decir('Ahora no hay ningún evento. ¡Atentos, que en cualquier momento aparece uno!'); return; }
+  const n = MAPAS[g.mapa].npcs.find(x => x.id === 'guardian_' + g.id), m = MAPAS[g.mapa], gr = m.grilla;
+  const libre = (x, y) => gr[y] && CAMINABLE.has(gr[y][x]) && !edificioEn(m, x, y) && !(m.npcs || []).some(q => q.x === x && q.y === y && (!q.visible || q.visible()));
+  const al = [[0, 2], [0, 3], [2, 0], [-2, 0], [0, -2], [1, 2], [-1, 2], [3, 0], [-3, 0]].map(([dx, dy]) => [n.x + dx, n.y + dy]).find(([x, y]) => libre(x, y));
+  if (!al) { await decir('No hay lugar cerca del guardián. ¡Andá caminando!'); return; }
+  await decir(`¡Felipe sale corriendo para ${m.nombre}!`);
+  await viajar({ a: g.mapa, ax: al[0], ay: al[1], dir: 1 });
+}
+function textoEvento() {
+  const g = eventoActivo(); if (!g) return null;
+  const min = Math.max(1, Math.ceil((MP.evento.hasta - Date.now()) / 60000));
+  return `EVENTO: ${g.nombre} en ${MAPAS[g.mapa].nombre} (quedan ${min} min)${MP.evento.vencido ? ' · ¡YA LE GANASTE!' : ''}`;
 }
 
 // ---------- MISIONES DE A DOS: dos estatuas que hay que tocar a la vez ----------
@@ -237,6 +293,7 @@ OBJETOS.copaCriolla = { nombre: 'COPA CRIOLLA', precio: 0, desc: '¡La copa del 
 
 // ---------- Eventos que llegan de los demás (se atienden con Felipe quieto) ----------
 async function atenderMP2(ev) {
+  if (ev.tipo === 'evento') { await avisarEvento(); return true; }
   if (ev.tipo === 'cambioInvita') { await recibirCambio(ev); return true; }
   if (ev.tipo === 'torneo') { await procesarTorneo(ev); return true; }
   if (ev.tipo === 'torneoRes') { if (MP.rol === 'dueno') await anotarTorneo(ev); return true; }
