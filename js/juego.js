@@ -4,6 +4,10 @@ const W = 240, H = 160, T = 16;
 const DX = [0, 0, -1, 1], DY = [1, -1, 0, 0];
 const FUENTE = '"Press Start 2P", monospace';
 const CLAVE_GUARDADO = 'criaturas_criollas_v1';
+// 3 PARTIDAS (pedido de Felipe, 08/12/2026): la 1 usa la clave de siempre, la 2 y la 3 tienen la suya
+let RANURA = 1;
+function claveGuardado(n = RANURA) { return n === 1 ? CLAVE_GUARDADO : CLAVE_GUARDADO + '_p' + n; }
+function claveHistoria() { return claveGuardado() + '_historia'; }
 
 const pantalla = document.getElementById('pantalla');
 const sc = pantalla.getContext('2d');
@@ -149,6 +153,7 @@ function insigniaTipo(tipo, x, y) {
 
 // ---------- Diálogo ----------
 async function decir(texto, op = {}) {
+  if (typeof personalizarTexto === 'function') texto = personalizarTexto(texto); // el nombre que eligió el jugador
   const enBatalla = S.escena === 'batalla';
   const lineas = envolver(texto, enBatalla ? 218 : 214, 8);
   for (let i = 0; i < lineas.length; i += 2) {
@@ -242,7 +247,7 @@ function guardar() {
     const datos = JSON.stringify({
       mapa: S.mapa, x: S.x, y: S.y, dir: S.dir, equipo: S.equipo, caja: S.caja, bolsa: S.bolsa, flags: S.flags, plata: S.plata,
     });
-    localStorage.setItem(CLAVE_GUARDADO, datos);
+    localStorage.setItem(claveGuardado(), datos);
     anotarHistoria(datos);
     return true;
   } catch (e) { return false; }
@@ -250,8 +255,8 @@ function guardar() {
 // ---------- VOLVER ATRÁS (pedido de Poly, 24/11/2026) ----------
 // Cada vez que se guarda, si pasaron 4 minutos desde el último "recuerdo", se anota una copia de la partida.
 // Se guardan los últimos 10 y desde el menú (VOLVER ATRÁS) se puede volver a cualquiera.
-const CLAVE_HISTORIA = CLAVE_GUARDADO + '_historia', HISTORIA = { cada: 4 * 60 * 1000, max: 10 };
-function leerHistoria() { try { return JSON.parse(localStorage.getItem(CLAVE_HISTORIA)) || []; } catch (e) { return []; } }
+const HISTORIA = { cada: 4 * 60 * 1000, max: 10 };
+function leerHistoria() { try { return JSON.parse(localStorage.getItem(claveHistoria())) || []; } catch (e) { return []; } }
 function anotarHistoria(datos, forzar) {
   try {
     const h = leerHistoria(), ahora = Date.now();
@@ -259,7 +264,7 @@ function anotarHistoria(datos, forzar) {
     const m = MAPAS[S.mapa];
     h.unshift({ t: ahora, lugar: m ? m.nombre : S.mapa, insignias: S.flags.insignias || 0, nivel: Math.max(0, ...S.equipo.map(c => c.nivel)), datos });
     h.length = Math.min(h.length, HISTORIA.max);
-    localStorage.setItem(CLAVE_HISTORIA, JSON.stringify(h));
+    localStorage.setItem(claveHistoria(), JSON.stringify(h));
   } catch (e) { /* si no entra, no pasa nada */ }
 }
 function haceCuanto(t) {
@@ -281,14 +286,14 @@ async function volverAtras() {
   const ahora = JSON.stringify({ mapa: S.mapa, x: S.x, y: S.y, dir: S.dir, equipo: S.equipo, caja: S.caja, bolsa: S.bolsa, flags: S.flags, plata: S.plata });
   anotarHistoria(ahora, true);
   const elegido = leerHistoria().find(e => e.t === h[i].t) || h[i];
-  try { localStorage.setItem(CLAVE_GUARDADO, elegido.datos); } catch (e) { await decir('No se pudo volver atrás en este navegador.'); return; }
+  try { localStorage.setItem(claveGuardado(), elegido.datos); } catch (e) { await decir('No se pudo volver atrás en este navegador.'); return; }
   await decir('¡Listo! El juego se reinicia en ese momento. Apretá CONTINUAR.');
   location.reload();
 }
-function hayPartida() { try { return !!localStorage.getItem(CLAVE_GUARDADO); } catch (e) { return false; } }
+function hayPartida() { try { return !!localStorage.getItem(claveGuardado()); } catch (e) { return false; } }
 function cargar() {
   try {
-    const d = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
+    const d = JSON.parse(localStorage.getItem(claveGuardado()));
     if (!d) return false;
     Object.assign(S, d);
     if (typeof S.plata !== 'number') S.plata = 3000; // partidas de antes de que existiera la plata
@@ -301,6 +306,7 @@ function cargar() {
     if (S.flags.insignia7) S.bolsa.pico = 1;
     restaurarRocas();
     acomodarPosicion();
+    ponerSkin(S.flags.skin || 'feli');
     return true;
   } catch (e) { return false; }
 }
@@ -600,10 +606,11 @@ async function menuPrincipal() {
     if (op === 'BICICLETA' || op === 'BAJAR BICI') { await usarBici(); if (S.bici) return; continue; }
     if (op === 'OPCIONES') {
       while (true) {
-        const o2 = [MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', V3.activa ? 'VISTA 3D: SÍ' : 'VISTA 3D: NO', 'VOLVER'];
+        const o2 = [MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', V3.activa ? 'VISTA 3D: SÍ' : 'VISTA 3D: NO', textoVelocidad(), 'VOLVER'];
         const r2 = await elegir(o2, { x: 124, y: 40, w: 112 });
         if (r2 === 0) musicaAlternar();
         else if (r2 === 1) alternar3D();
+        else if (r2 === 2) cambiarVelocidad();
         else break;
       }
       continue;
@@ -1343,7 +1350,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MAPA GENERAL · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PERSONAJES · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1356,14 +1363,10 @@ async function pantallaTitulo() {
   S.escena = 'titulo';
   await fundido(0, 20);
   while (true) { await esperar(1); if (S.escena !== 'titulo') return; if (pressed.a || pressed.start) break; }
-  const opciones = hayPartida() ? ['CONTINUAR', 'NUEVA PARTIDA'] : ['NUEVA PARTIDA'];
-  let r = await elegir(opciones, { x: 64, y: 82, w: 112, cancelar: false });
-  if (opciones[r] === 'NUEVA PARTIDA' && hayPartida()) {
-    const seguro = await siNoTitulo();
-    if (!seguro) return pantallaTitulo();
-  }
+  const ran = await elegirRanura(); // 3 PARTIDAS (js/inicio.js)
+  RANURA = ran.n;
   await fundido(1, 16);
-  if (opciones[r] === 'CONTINUAR' && cargar()) {
+  if (!ran.nueva && cargar()) {
     S.escena = 'mundo';
     await fundido(0, 16);
   } else {
@@ -1375,6 +1378,7 @@ async function siNoTitulo() {
 }
 async function nuevaPartida() {
   Object.assign(S, { mapa: 'casa', x: 4, y: 4, dir: 0, equipo: [], caja: [], bolsa: { mapa: 1 }, flags: {}, plata: 3000, bici: false });
+  ponerSkin('feli');
   restaurarRocas();
   S.escena = 'intro';
   await fundido(0, 16);
@@ -1382,7 +1386,9 @@ async function nuevaPartida() {
   await decir('Me llamo CEIBO, como la flor. Pero todos me dicen la PROFE.');
   await decir('En nuestra tierra viven criaturas increíbles: en la selva, en la Puna, en los ríos, en el mar y en las montañas.');
   await decir('Algunas personas las cuidan, otras las estudian... ¡y otras entrenan con ellas para competir en los GIMNASIOS!');
-  await decir('Vos sos FELIPE, ¿no? ¡Tu aventura está por empezar! ¡Vamos!');
+  await configurarPartida(); // chico o chica, personaje, nombre, dificultad y shiny (js/inicio.js)
+  await decir(`¡Muy bien, ${nombreJugador()}! ¡Tu aventura está por empezar! ¡Vamos!`);
+  guardar();
   await fundido(1, 16);
   S.escena = 'mundo';
   S.ocupado = true; // que el jugador no camine ni hable mientras charla mamá
@@ -1459,7 +1465,9 @@ async function batalla(op) {
   await transicionBatalla();
   const ent = op.entrenador;
   // Un entrenador puede forzar la habilidad de una criatura: ['id', nivel, { hab: 'sequia' }]
-  const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, nivelDif(l, 'ent')); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.todos ? op.salvaje[1] : nivelDif(op.salvaje[1], 'salvaje'))];
+  // SHINY según lo que se eligió al empezar (difícil, normal, fácil o todo el tiempo)
+  if (!ent && !op.todos && !op.legendario && Math.random() < probShiny()) equipoRival[0].shiny = true;
   // Criaturas especiales de las MISIONES: shiny y/o con la habilidad oculta
   if (op.shiny) equipoRival[0].shiny = true;
   if (op.oculta && ESPECIES[equipoRival[0].id].habOculta) equipoRival[0].habSlot = 'o';
@@ -1732,7 +1740,10 @@ async function turnoDeTodos() {
 function elegirMovRival() {
   const r = bt.rival, op = r.movs.filter(m => m.pp > 0);
   if (!op.length) return { id: 'forcejeo', pp: 1 };
-  if (bt.tipo === 'salvaje' || azar() < 0.3) return op[Math.floor(azar() * op.length)];
+  // DIFICULTAD: en fácil casi siempre eligen al azar; en difícil y extremo piensan (con amigos se juega en NORMAL)
+  const dif = bt.coop || bt.pvp ? DIFICULTADES.normal : dificultad();
+  if (bt.tipo === 'salvaje' || azar() < dif.azar) return op[Math.floor(azar() * op.length)];
+  if (dif === DIFICULTADES.dificil || dif === DIFICULTADES.extremo) return movInteligente(r, bt.yo, op);
   let mejor = op[0], val = -1;
   for (const m of op) {
     const M = MOVS[m.id];
@@ -2086,7 +2097,7 @@ const MULT_EXP_ENTRENADOR = 1.6, MULT_EXP_SALVAJE = 1.2, REPARTO_EXP = 0.5;
 async function darExp() {
   const f = bt.rival, m = bt.yo;
   if (!m || m.ps <= 0) return;
-  const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE) * (typeof bonoEquipo === 'function' ? bonoEquipo() : 1)));
+  const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE) * (typeof bonoEquipo === 'function' ? bonoEquipo() : 1) * dificultad().exp));
   await sumarExp(m, gana, true);
   const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < NIVEL_MAX);
   if (resto.length) {
@@ -2318,7 +2329,6 @@ function dibujarVista() {
 function paso() {
   pressed = cola; cola = {};
   tick++;
-  musicaTick();
   const ws = esperas; esperas = [];
   for (const w of ws) { if (--w.n <= 0) w.r(); else esperas.push(w); }
   if (S.escena === 'mundo' && !S.ocupado) pasoMundo();
@@ -2357,6 +2367,7 @@ function dibujar() {
   if (ui.equipo) dibujarEquipo();
   if (ui.compu) dibujarCompu();
   if (ui.registro) dibujarRegistro();
+  if (ui.skins) dibujarSkins();
   if (ui.lista) dibujarLista();
   if (ui.mochila) dibujarMochila();
   if (ui.mapaArg) dibujarMapaArg();
@@ -2371,10 +2382,20 @@ function dibujar() {
   if (ui.fundido > 0) { sc.fillStyle = `rgba(0,0,0,${ui.fundido})`; sc.fillRect(0, 0, W, H); }
 }
 let ultimo = performance.now(), acumulado = 0;
-function bucle(ahora) {
-  acumulado += ahora - ultimo; ultimo = ahora;
+// VELOCIDAD del juego (x0,5 a x3): se hacen más o menos "pasos" por segundo. Entre paso y paso se deja
+// que el juego reaccione (setTimeout 0), así los diálogos y las peleas siguen andando bien. La música no se acelera.
+let acumMusica = 0;
+async function bucle(ahora) {
+  const dt = Math.min(100, ahora - ultimo); ultimo = ahora;
+  acumulado += dt; acumMusica += dt;
   if (acumulado > 100) acumulado = 16.7;
-  if (acumulado >= 16.6) { acumulado -= 16.6; paso(); }
+  const per = 16.6 / ((typeof VEL_JUEGO !== 'undefined' && VEL_JUEGO.v) || 1);
+  let n = 0;
+  while (acumulado >= per && n < 4) {
+    if (n) await new Promise(r => setTimeout(r, 0));
+    acumulado -= per; paso(); n++;
+  }
+  if (acumMusica >= 16.6) { acumMusica = Math.min(acumMusica - 16.6, 33); musicaTick(); }
   dibujar();
   requestAnimationFrame(bucle);
 }
@@ -2386,7 +2407,7 @@ function importarPartidaDelEnlace() {
     if (!h.startsWith('#partida=')) return;
     const datos = decodeURIComponent(h.slice(9));
     JSON.parse(datos); // que sea una partida de verdad
-    if (!hayPartida()) localStorage.setItem(CLAVE_GUARDADO, datos);
+    if (!hayPartida()) localStorage.setItem(claveGuardado(), datos);
     history.replaceState(null, '', location.pathname + location.search);
   } catch (e) { /* enlace roto: se ignora */ }
 }
@@ -2761,7 +2782,7 @@ function pasoHuevos() {
     await decir('¿Eh? ¡El HUEVO se está moviendo!');
     for (let k = 0; k < 2; k++) { ui.flash = 1; await esperar(4); ui.flash = 0; await esperar(6); }
     const m = crearCriatura(h.id, h.nivel || 5);
-    if (Math.random() < CRIADERO.shiny) m.shiny = true;
+    if (Math.random() < (S.flags.shiny === 'siempre' ? 1 : CRIADERO.shiny)) m.shiny = true;
     // La HABILIDAD OCULTA sale en los huevos que la traen (desde el 4º de la misma pareja) y SIEMPRE en el HUEVO ESPECIAL de Mirta
     if ((h.oculta || h.regalo) && ESPECIES[h.id].habOculta) m.habSlot = 'o';
     else if (m.habSlot === 'o') m.habSlot = Math.floor(Math.random() * ESPECIES[h.id].habs.length);

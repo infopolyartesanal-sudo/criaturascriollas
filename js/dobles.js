@@ -234,7 +234,7 @@ async function batallaMulti(op) {
   const escenaPrevia = S.escena;
   await transicionBatalla();
   const ent = op.entrenador;
-  const equipoRival = op.coop && op.coop.equipoRival ? op.coop.equipoRival : ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  const equipoRival = op.coop && op.coop.equipoRival ? op.coop.equipoRival : ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, op.todos ? l : nivelDif(l, 'ent')); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
   if (op.todos) { const r = equipoRival[0]; r.psMax *= op.vidaJefe || 6; r.ps = r.psMax; }
   const nR = op.todos ? 1 : Math.min(2, equipoRival.length);
   bt = {

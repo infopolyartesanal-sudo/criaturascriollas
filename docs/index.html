@@ -12297,6 +12297,10 @@ const W = 240, H = 160, T = 16;
 const DX = [0, 0, -1, 1], DY = [1, -1, 0, 0];
 const FUENTE = '"Press Start 2P", monospace';
 const CLAVE_GUARDADO = 'criaturas_criollas_v1';
+// 3 PARTIDAS (pedido de Felipe, 08/12/2026): la 1 usa la clave de siempre, la 2 y la 3 tienen la suya
+let RANURA = 1;
+function claveGuardado(n = RANURA) { return n === 1 ? CLAVE_GUARDADO : CLAVE_GUARDADO + '_p' + n; }
+function claveHistoria() { return claveGuardado() + '_historia'; }
 
 const pantalla = document.getElementById('pantalla');
 const sc = pantalla.getContext('2d');
@@ -12442,6 +12446,7 @@ function insigniaTipo(tipo, x, y) {
 
 // ---------- Diálogo ----------
 async function decir(texto, op = {}) {
+  if (typeof personalizarTexto === 'function') texto = personalizarTexto(texto); // el nombre que eligió el jugador
   const enBatalla = S.escena === 'batalla';
   const lineas = envolver(texto, enBatalla ? 218 : 214, 8);
   for (let i = 0; i < lineas.length; i += 2) {
@@ -12535,7 +12540,7 @@ function guardar() {
     const datos = JSON.stringify({
       mapa: S.mapa, x: S.x, y: S.y, dir: S.dir, equipo: S.equipo, caja: S.caja, bolsa: S.bolsa, flags: S.flags, plata: S.plata,
     });
-    localStorage.setItem(CLAVE_GUARDADO, datos);
+    localStorage.setItem(claveGuardado(), datos);
     anotarHistoria(datos);
     return true;
   } catch (e) { return false; }
@@ -12543,8 +12548,8 @@ function guardar() {
 // ---------- VOLVER ATRÁS (pedido de Poly, 24/11/2026) ----------
 // Cada vez que se guarda, si pasaron 4 minutos desde el último "recuerdo", se anota una copia de la partida.
 // Se guardan los últimos 10 y desde el menú (VOLVER ATRÁS) se puede volver a cualquiera.
-const CLAVE_HISTORIA = CLAVE_GUARDADO + '_historia', HISTORIA = { cada: 4 * 60 * 1000, max: 10 };
-function leerHistoria() { try { return JSON.parse(localStorage.getItem(CLAVE_HISTORIA)) || []; } catch (e) { return []; } }
+const HISTORIA = { cada: 4 * 60 * 1000, max: 10 };
+function leerHistoria() { try { return JSON.parse(localStorage.getItem(claveHistoria())) || []; } catch (e) { return []; } }
 function anotarHistoria(datos, forzar) {
   try {
     const h = leerHistoria(), ahora = Date.now();
@@ -12552,7 +12557,7 @@ function anotarHistoria(datos, forzar) {
     const m = MAPAS[S.mapa];
     h.unshift({ t: ahora, lugar: m ? m.nombre : S.mapa, insignias: S.flags.insignias || 0, nivel: Math.max(0, ...S.equipo.map(c => c.nivel)), datos });
     h.length = Math.min(h.length, HISTORIA.max);
-    localStorage.setItem(CLAVE_HISTORIA, JSON.stringify(h));
+    localStorage.setItem(claveHistoria(), JSON.stringify(h));
   } catch (e) { /* si no entra, no pasa nada */ }
 }
 function haceCuanto(t) {
@@ -12574,14 +12579,14 @@ async function volverAtras() {
   const ahora = JSON.stringify({ mapa: S.mapa, x: S.x, y: S.y, dir: S.dir, equipo: S.equipo, caja: S.caja, bolsa: S.bolsa, flags: S.flags, plata: S.plata });
   anotarHistoria(ahora, true);
   const elegido = leerHistoria().find(e => e.t === h[i].t) || h[i];
-  try { localStorage.setItem(CLAVE_GUARDADO, elegido.datos); } catch (e) { await decir('No se pudo volver atrás en este navegador.'); return; }
+  try { localStorage.setItem(claveGuardado(), elegido.datos); } catch (e) { await decir('No se pudo volver atrás en este navegador.'); return; }
   await decir('¡Listo! El juego se reinicia en ese momento. Apretá CONTINUAR.');
   location.reload();
 }
-function hayPartida() { try { return !!localStorage.getItem(CLAVE_GUARDADO); } catch (e) { return false; } }
+function hayPartida() { try { return !!localStorage.getItem(claveGuardado()); } catch (e) { return false; } }
 function cargar() {
   try {
-    const d = JSON.parse(localStorage.getItem(CLAVE_GUARDADO));
+    const d = JSON.parse(localStorage.getItem(claveGuardado()));
     if (!d) return false;
     Object.assign(S, d);
     if (typeof S.plata !== 'number') S.plata = 3000; // partidas de antes de que existiera la plata
@@ -12594,6 +12599,7 @@ function cargar() {
     if (S.flags.insignia7) S.bolsa.pico = 1;
     restaurarRocas();
     acomodarPosicion();
+    ponerSkin(S.flags.skin || 'feli');
     return true;
   } catch (e) { return false; }
 }
@@ -12893,10 +12899,11 @@ async function menuPrincipal() {
     if (op === 'BICICLETA' || op === 'BAJAR BICI') { await usarBici(); if (S.bici) return; continue; }
     if (op === 'OPCIONES') {
       while (true) {
-        const o2 = [MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', V3.activa ? 'VISTA 3D: SÍ' : 'VISTA 3D: NO', 'VOLVER'];
+        const o2 = [MUS.prendida ? 'MÚSICA: SÍ' : 'MÚSICA: NO', V3.activa ? 'VISTA 3D: SÍ' : 'VISTA 3D: NO', textoVelocidad(), 'VOLVER'];
         const r2 = await elegir(o2, { x: 124, y: 40, w: 112 });
         if (r2 === 0) musicaAlternar();
         else if (r2 === 1) alternar3D();
+        else if (r2 === 2) cambiarVelocidad();
         else break;
       }
       continue;
@@ -13636,7 +13643,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN MAPA GENERAL · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN PERSONAJES · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -13649,14 +13656,10 @@ async function pantallaTitulo() {
   S.escena = 'titulo';
   await fundido(0, 20);
   while (true) { await esperar(1); if (S.escena !== 'titulo') return; if (pressed.a || pressed.start) break; }
-  const opciones = hayPartida() ? ['CONTINUAR', 'NUEVA PARTIDA'] : ['NUEVA PARTIDA'];
-  let r = await elegir(opciones, { x: 64, y: 82, w: 112, cancelar: false });
-  if (opciones[r] === 'NUEVA PARTIDA' && hayPartida()) {
-    const seguro = await siNoTitulo();
-    if (!seguro) return pantallaTitulo();
-  }
+  const ran = await elegirRanura(); // 3 PARTIDAS (js/inicio.js)
+  RANURA = ran.n;
   await fundido(1, 16);
-  if (opciones[r] === 'CONTINUAR' && cargar()) {
+  if (!ran.nueva && cargar()) {
     S.escena = 'mundo';
     await fundido(0, 16);
   } else {
@@ -13668,6 +13671,7 @@ async function siNoTitulo() {
 }
 async function nuevaPartida() {
   Object.assign(S, { mapa: 'casa', x: 4, y: 4, dir: 0, equipo: [], caja: [], bolsa: { mapa: 1 }, flags: {}, plata: 3000, bici: false });
+  ponerSkin('feli');
   restaurarRocas();
   S.escena = 'intro';
   await fundido(0, 16);
@@ -13675,7 +13679,9 @@ async function nuevaPartida() {
   await decir('Me llamo CEIBO, como la flor. Pero todos me dicen la PROFE.');
   await decir('En nuestra tierra viven criaturas increíbles: en la selva, en la Puna, en los ríos, en el mar y en las montañas.');
   await decir('Algunas personas las cuidan, otras las estudian... ¡y otras entrenan con ellas para competir en los GIMNASIOS!');
-  await decir('Vos sos FELIPE, ¿no? ¡Tu aventura está por empezar! ¡Vamos!');
+  await configurarPartida(); // chico o chica, personaje, nombre, dificultad y shiny (js/inicio.js)
+  await decir(`¡Muy bien, ${nombreJugador()}! ¡Tu aventura está por empezar! ¡Vamos!`);
+  guardar();
   await fundido(1, 16);
   S.escena = 'mundo';
   S.ocupado = true; // que el jugador no camine ni hable mientras charla mamá
@@ -13752,7 +13758,9 @@ async function batalla(op) {
   await transicionBatalla();
   const ent = op.entrenador;
   // Un entrenador puede forzar la habilidad de una criatura: ['id', nivel, { hab: 'sequia' }]
-  const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  const equipoRival = ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, nivelDif(l, 'ent')); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.todos ? op.salvaje[1] : nivelDif(op.salvaje[1], 'salvaje'))];
+  // SHINY según lo que se eligió al empezar (difícil, normal, fácil o todo el tiempo)
+  if (!ent && !op.todos && !op.legendario && Math.random() < probShiny()) equipoRival[0].shiny = true;
   // Criaturas especiales de las MISIONES: shiny y/o con la habilidad oculta
   if (op.shiny) equipoRival[0].shiny = true;
   if (op.oculta && ESPECIES[equipoRival[0].id].habOculta) equipoRival[0].habSlot = 'o';
@@ -14025,7 +14033,10 @@ async function turnoDeTodos() {
 function elegirMovRival() {
   const r = bt.rival, op = r.movs.filter(m => m.pp > 0);
   if (!op.length) return { id: 'forcejeo', pp: 1 };
-  if (bt.tipo === 'salvaje' || azar() < 0.3) return op[Math.floor(azar() * op.length)];
+  // DIFICULTAD: en fácil casi siempre eligen al azar; en difícil y extremo piensan (con amigos se juega en NORMAL)
+  const dif = bt.coop || bt.pvp ? DIFICULTADES.normal : dificultad();
+  if (bt.tipo === 'salvaje' || azar() < dif.azar) return op[Math.floor(azar() * op.length)];
+  if (dif === DIFICULTADES.dificil || dif === DIFICULTADES.extremo) return movInteligente(r, bt.yo, op);
   let mejor = op[0], val = -1;
   for (const m of op) {
     const M = MOVS[m.id];
@@ -14379,7 +14390,7 @@ const MULT_EXP_ENTRENADOR = 1.6, MULT_EXP_SALVAJE = 1.2, REPARTO_EXP = 0.5;
 async function darExp() {
   const f = bt.rival, m = bt.yo;
   if (!m || m.ps <= 0) return;
-  const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE) * (typeof bonoEquipo === 'function' ? bonoEquipo() : 1)));
+  const gana = Math.max(1, Math.floor(ESPECIES[f.id].exp * f.nivel / 7 * (bt.tipo === 'entrenador' ? 1.5 * MULT_EXP_ENTRENADOR : MULT_EXP_SALVAJE) * (typeof bonoEquipo === 'function' ? bonoEquipo() : 1) * dificultad().exp));
   await sumarExp(m, gana, true);
   const resto = (S.equipo || []).filter(c => c !== m && c.ps > 0 && c.nivel < NIVEL_MAX);
   if (resto.length) {
@@ -14611,7 +14622,6 @@ function dibujarVista() {
 function paso() {
   pressed = cola; cola = {};
   tick++;
-  musicaTick();
   const ws = esperas; esperas = [];
   for (const w of ws) { if (--w.n <= 0) w.r(); else esperas.push(w); }
   if (S.escena === 'mundo' && !S.ocupado) pasoMundo();
@@ -14650,6 +14660,7 @@ function dibujar() {
   if (ui.equipo) dibujarEquipo();
   if (ui.compu) dibujarCompu();
   if (ui.registro) dibujarRegistro();
+  if (ui.skins) dibujarSkins();
   if (ui.lista) dibujarLista();
   if (ui.mochila) dibujarMochila();
   if (ui.mapaArg) dibujarMapaArg();
@@ -14664,10 +14675,20 @@ function dibujar() {
   if (ui.fundido > 0) { sc.fillStyle = `rgba(0,0,0,${ui.fundido})`; sc.fillRect(0, 0, W, H); }
 }
 let ultimo = performance.now(), acumulado = 0;
-function bucle(ahora) {
-  acumulado += ahora - ultimo; ultimo = ahora;
+// VELOCIDAD del juego (x0,5 a x3): se hacen más o menos "pasos" por segundo. Entre paso y paso se deja
+// que el juego reaccione (setTimeout 0), así los diálogos y las peleas siguen andando bien. La música no se acelera.
+let acumMusica = 0;
+async function bucle(ahora) {
+  const dt = Math.min(100, ahora - ultimo); ultimo = ahora;
+  acumulado += dt; acumMusica += dt;
   if (acumulado > 100) acumulado = 16.7;
-  if (acumulado >= 16.6) { acumulado -= 16.6; paso(); }
+  const per = 16.6 / ((typeof VEL_JUEGO !== 'undefined' && VEL_JUEGO.v) || 1);
+  let n = 0;
+  while (acumulado >= per && n < 4) {
+    if (n) await new Promise(r => setTimeout(r, 0));
+    acumulado -= per; paso(); n++;
+  }
+  if (acumMusica >= 16.6) { acumMusica = Math.min(acumMusica - 16.6, 33); musicaTick(); }
   dibujar();
   requestAnimationFrame(bucle);
 }
@@ -14679,7 +14700,7 @@ function importarPartidaDelEnlace() {
     if (!h.startsWith('#partida=')) return;
     const datos = decodeURIComponent(h.slice(9));
     JSON.parse(datos); // que sea una partida de verdad
-    if (!hayPartida()) localStorage.setItem(CLAVE_GUARDADO, datos);
+    if (!hayPartida()) localStorage.setItem(claveGuardado(), datos);
     history.replaceState(null, '', location.pathname + location.search);
   } catch (e) { /* enlace roto: se ignora */ }
 }
@@ -15054,7 +15075,7 @@ function pasoHuevos() {
     await decir('¿Eh? ¡El HUEVO se está moviendo!');
     for (let k = 0; k < 2; k++) { ui.flash = 1; await esperar(4); ui.flash = 0; await esperar(6); }
     const m = crearCriatura(h.id, h.nivel || 5);
-    if (Math.random() < CRIADERO.shiny) m.shiny = true;
+    if (Math.random() < (S.flags.shiny === 'siempre' ? 1 : CRIADERO.shiny)) m.shiny = true;
     // La HABILIDAD OCULTA sale en los huevos que la traen (desde el 4º de la misma pareja) y SIEMPRE en el HUEVO ESPECIAL de Mirta
     if ((h.oculta || h.regalo) && ESPECIES[h.id].habOculta) m.habSlot = 'o';
     else if (m.habSlot === 'o') m.habSlot = Math.floor(Math.random() * ESPECIES[h.id].habs.length);
@@ -15375,6 +15396,192 @@ function dondeVive(id) {
   return r;
 }
 // La pantalla del REGISTRO (fichas por páginas y premios) está en js/registro.js
+</script>
+<script>
+// ===== inicio.js =====
+'use strict';
+// =====================================================================================
+// ===== INICIO DE PARTIDA: chico o chica, personaje, nombre, dificultad y shiny =====
+// ===== + VELOCIDAD del juego y 3 PARTIDAS para guardar (pedido de Felipe, 08/12/2026) =====
+// =====================================================================================
+
+// ---------- Personajes (skins) ----------
+const FELI_ORIGINAL = { ...PAL.felipe };
+const SKINS = {
+  chico: [
+    { id: 'feli', nombre: 'FELI', pal: { ...FELI_ORIGINAL } },
+    // LUKAS: morocho, mismo tamaño, chaqueta azul con cierre negro, pantalón azul, sin gorra, pelo negro
+    { id: 'lukas', nombre: 'LUKAS', pal: { piel: '#c08a5c', pelo: '#141414', remera: '#2a5ac0', cierre: '#101010', pant: '#22357a' } },
+    // TOBI: morocho alto, remera blanca, pantalón negro
+    { id: 'tobi', nombre: 'TOBI', pal: { piel: '#a8724a', pelo: '#1a1410', remera: '#f4f4f4', pant: '#1c1c1c', alto: true } },
+  ],
+  chica: [ // colores más claritos
+    { id: 'sofi', nombre: 'SOFI', pal: { piel: '#f4cca8', pelo: '#a86838', peloLargo: true, remera: '#f8bcd8', pant: '#a8d0f8' } },
+    { id: 'mili', nombre: 'MILI', pal: { piel: '#f2c8a0', pelo: '#f0d27a', peloLargo: true, gorra: '#b8ecd0', remera: '#fff2b0', pant: '#d8e8f8' } },
+    { id: 'cata', nombre: 'CATA', pal: { piel: '#cc9670', pelo: '#2a1a10', peloLargo: true, remera: '#bce4f8', raya: '#ffffff', pant: '#dcc8f4' } },
+  ],
+};
+function skinPorId(id) { return [...SKINS.chico, ...SKINS.chica].find(s => s.id === id) || SKINS.chico[0]; }
+function ponerSkin(id) {
+  const s = skinPorId(id);
+  for (const k of Object.keys(PAL.felipe)) delete PAL.felipe[k];
+  Object.assign(PAL.felipe, s.pal, { id: 'jugador_' + s.id });
+}
+function nombreJugador() { return (S.flags && S.flags.nombreJugador) || 'FELIPE'; }
+// Todos los textos dicen "Felipe": se cambia por el nombre que eligió el jugador
+function personalizarTexto(t) {
+  const n = S.flags && S.flags.nombreJugador;
+  if (!n || n === 'FELIPE' || typeof t !== 'string') return t;
+  const nn = n.charAt(0) + n.slice(1).toLowerCase();
+  return t.replace(/\bFELIPE\b/g, n).replace(/\bFelipe\b/g, nn);
+}
+
+// ---------- Dificultad ----------
+const DIFICULTADES = {
+  facil: { nombre: 'FÁCIL', salvaje: 0.8, ent: 0.9, exp: 1.6, azar: 0.7, desc: 'Las criaturas salvajes tienen nivel bajo y suben rápido. Los entrenadores son más débiles y no piensan tanto.' },
+  normal: { nombre: 'NORMAL', salvaje: 1, ent: 1, exp: 1, azar: 0.3, desc: 'El juego como siempre.' },
+  dificil: { nombre: 'DIFÍCIL', salvaje: 1.1, ent: 1.12, exp: 0.75, azar: 0.1, desc: 'Niveles más altos y cuesta más subirlos. Los entrenadores piensan más.' },
+  extremo: { nombre: 'EXTREMO', salvaje: 1.2, ent: 1.25, exp: 0.6, azar: 0, desc: 'Niveles mucho más altos y los entrenadores son MUY inteligentes. ¡Solo para expertos!' },
+};
+function dificultad() { return DIFICULTADES[(S.flags && S.flags.dificultad) || 'normal'] || DIFICULTADES.normal; }
+function nivelDif(l, tipo) {
+  const d = dificultad(), f = tipo === 'salvaje' ? d.salvaje : d.ent;
+  return f === 1 ? l : Math.max(2, Math.min(100, Math.round(l * f)));
+}
+// IA de los rivales en DIFÍCIL y EXTREMO: mira puntería, si lo puede noquear y cuándo conviene subir el ataque
+function movInteligente(r, de, op) {
+  const d = dificultad(), extremo = d === DIFICULTADES.extremo;
+  let mejor = op[0], val = -1;
+  for (const m of op) {
+    const M = MOVS[m.id];
+    let v;
+    if (M.pot) {
+      const est = calcularDanioEstimado(r, de, M);
+      v = est * (M.prec / 100);
+      if (extremo && est >= de.ps) v += 1000 * (M.prec / 100) + (M.prio ? 200 : 0); // si lo noquea, lo noquea
+    } else if (M.ef === 'atk++' && (r.et.atk || 0) < 2 && r.ps > r.psMax * 0.7) v = extremo ? r.psMax * 0.35 : 15;
+    else if (M.ef === 'cura' && r.ps < r.psMax * 0.4) v = extremo ? r.psMax * 0.5 : 20;
+    else v = 5;
+    if (v > val) { val = v; mejor = m; }
+  }
+  return mejor;
+}
+function calcularDanioEstimado(at, de, M) {
+  const L = at.nivel, a = at.atk * mult(at.et.atk || 0), dd = de.def * mult((de.et && de.et.def) || 0);
+  const base = Math.floor(Math.floor(Math.floor(2 * L / 5 + 2) * M.pot * a / dd) / 50) + 2;
+  return base * (tiposDe(at).includes(M.tipo) ? 1.5 : 1) * eficacia(M.tipo, tiposDe(de)) * 0.92;
+}
+
+// ---------- Shiny ----------
+const SHINY_OPCIONES = {
+  dificil: { nombre: 'DIFÍCIL', prob: 1 / 400, desc: 'Muy raras: 1 de cada 400 criaturas salvajes.' },
+  normal: { nombre: 'NORMAL', prob: 1 / 100, desc: '1 de cada 100 criaturas salvajes.' },
+  facil: { nombre: 'FÁCIL', prob: 1 / 20, desc: '1 de cada 20 criaturas salvajes.' },
+  siempre: { nombre: 'TODO EL TIEMPO', prob: 1, desc: '¡Todas las criaturas salvajes y de los huevos son SHINY!' },
+};
+function probShiny() { return (SHINY_OPCIONES[(S.flags && S.flags.shiny) || 'normal'] || SHINY_OPCIONES.normal).prob; }
+
+// ---------- Pantalla para elegir personaje ----------
+async function elegirSkin(genero) {
+  const lista = SKINS[genero];
+  ui.skins = { lista, idx: 0 };
+  while (true) {
+    await esperar(1);
+    const u = ui.skins;
+    if (pressed.left) u.idx = (u.idx + lista.length - 1) % lista.length;
+    if (pressed.right) u.idx = (u.idx + 1) % lista.length;
+    if (pressed.a) break;
+  }
+  const s = lista[ui.skins.idx];
+  ui.skins = null;
+  return s;
+}
+function dibujarSkins() {
+  const u = ui.skins; if (!u) return;
+  sc.fillStyle = '#304860'; sc.fillRect(0, 0, W, H);
+  sc.fillStyle = '#3a5a78'; for (let i = 0; i < H; i += 8) sc.fillRect(0, i, W, 4);
+  caja(4, 4, 232, 20, 'info');
+  txt('¿CON QUIÉN VAS A JUGAR?', 120, 10, { t: 7, al: 'center' });
+  u.lista.forEach((s, i) => {
+    const x = 44 + i * 76, sel = i === u.idx;
+    caja(x - 34, 32, 68, 96, sel ? 'menu' : 'normal');
+    const pal = { ...s.pal, id: 'eleccion_' + s.id };
+    const anda = sel ? ((tick >> 3) % 4) : 0, frame = sel ? [0, 1, 0, 2][anda] : 0;
+    pintarPJ(sc, pal, 0, frame, x, 108, 48);
+    txt(s.nombre, x, 114, { t: 7, al: 'center' });
+  });
+  txt('◄ ► elegir      A: ¡este!', 120, 140, { t: 6, al: 'center', c: '#ffffff', sombra: '#203048' });
+}
+
+// ---------- Lo que pregunta la Profe al empezar ----------
+async function configurarPartida() {
+  await decir('PROFE CEIBO: Pero primero contame un poco de vos...');
+  await decir('PROFE CEIBO: ¿Sos chico o chica?', { mantener: true });
+  const g = await elegir(['CHICO', 'CHICA'], { x: 160, y: 60, w: 76, cancelar: false });
+  ui.dialogo = null;
+  const genero = g === 1 ? 'chica' : 'chico';
+  S.flags.genero = genero;
+  const s = await elegirSkin(genero);
+  S.flags.skin = s.id; ponerSkin(s.id);
+  await decir(`PROFE CEIBO: ¡Qué ${genero === 'chica' ? 'linda' : 'lindo'}! ¿Y cómo te llamás?`);
+  let nombre = await escribirTexto('¿Cómo te llamás?', s.id === 'feli' ? 'FELIPE' : s.nombre, 10, null, true);
+  nombre = (nombre || '').trim().toUpperCase() || (s.id === 'feli' ? 'FELIPE' : s.nombre);
+  S.flags.nombreJugador = nombre;
+  await decir(`PROFE CEIBO: ¡${nombre}! ¡Qué buen nombre para ${genero === 'chica' ? 'una entrenadora' : 'un entrenador'}!`);
+  // Dificultad
+  await decir('PROFE CEIBO: ¿Qué tan difícil querés que sea tu aventura?', { mantener: true });
+  const dks = Object.keys(DIFICULTADES);
+  const di = await elegir(dks.map(k => DIFICULTADES[k].nombre), { x: 140, y: 4, w: 96, cancelar: false, inicial: 1 });
+  ui.dialogo = null;
+  S.flags.dificultad = dks[di];
+  await decir(`MODO ${DIFICULTADES[dks[di]].nombre}: ${DIFICULTADES[dks[di]].desc}`);
+  // Shiny
+  await decir('PROFE CEIBO: Algunas criaturas nacen con colores distintos: son las SHINY. ¿Qué tan seguido querés encontrarlas?', { mantener: true });
+  const sks = Object.keys(SHINY_OPCIONES);
+  const si = await elegir(sks.map(k => SHINY_OPCIONES[k].nombre), { x: 124, y: 4, w: 112, cancelar: false, inicial: 1 });
+  ui.dialogo = null;
+  S.flags.shiny = sks[si];
+  await decir(`SHINY ${SHINY_OPCIONES[sks[si]].nombre}: ${SHINY_OPCIONES[sks[si]].desc}`);
+  await decir('(La VELOCIDAD del juego la podés cambiar cuando quieras en MENÚ → OPCIONES.)');
+}
+
+// ---------- VELOCIDAD del juego ----------
+const VELOCIDADES = [0.5, 1, 1.5, 2, 2.5, 3];
+function velocidadJuego() { try { const v = parseFloat(localStorage.getItem('criaturas_velocidad')); return VELOCIDADES.includes(v) ? v : 1; } catch (e) { return 1; } }
+function cambiarVelocidad() {
+  const i = VELOCIDADES.indexOf(velocidadJuego());
+  const v = VELOCIDADES[(i + 1) % VELOCIDADES.length];
+  try { localStorage.setItem('criaturas_velocidad', String(v)); } catch (e) { /* nada */ }
+  VEL_JUEGO.v = v;
+}
+function textoVelocidad() { return 'VELOCIDAD: x' + VEL_JUEGO.v.toFixed(1).replace('.', ','); }
+const VEL_JUEGO = { v: velocidadJuego() };
+
+// ---------- 3 PARTIDAS ----------
+function datosRanura(n) {
+  try { const d = JSON.parse(localStorage.getItem(claveGuardado(n))); return d || null; } catch (e) { return null; }
+}
+function resumenRanura(n) {
+  const d = datosRanura(n);
+  if (!d) return { txt: `PARTIDA ${n}: VACÍA`, der: 'NUEVA', sub: 'Empezá una aventura nueva acá.', vacia: true };
+  const f = d.flags || {}, ins = [1, 2, 3, 4, 5, 6, 7, 8].filter(i => f['insignia' + i]).length;
+  const m = MAPAS[d.mapa], nivel = Math.max(0, ...(d.equipo || []).map(c => c.nivel || 0));
+  return { txt: `PARTIDA ${n}: ${f.nombreJugador || 'FELIPE'}`, der: `${ins} ★`, sub: `${m ? m.nombre : '?'} · NIVEL ${nivel} · ${(DIFICULTADES[f.dificultad] || DIFICULTADES.normal).nombre}` };
+}
+async function elegirRanura() {
+  while (true) {
+    const filas = [1, 2, 3].map(n => { const r = resumenRanura(n); return { ...r, desc: r.vacia ? 'Apretá A para empezar una partida nueva en este lugar.' : 'A: jugar esta partida (podés continuarla o borrarla).' }; });
+    const i = await listaScroll('ELEGÍ UNA PARTIDA', filas);
+    if (i < 0) continue;
+    const n = i + 1, r = resumenRanura(n);
+    if (r.vacia) return { n, nueva: true };
+    await decir(`${r.txt}. ¿Qué querés hacer?`, { mantener: true });
+    const op = await elegir(['CONTINUAR', 'NUEVA (BORRA)', 'VOLVER'], { x: 120, y: 60, w: 116, cancelar: false });
+    ui.dialogo = null;
+    if (op === 0) return { n, nueva: false };
+    if (op === 1 && await siNo(`Se va a BORRAR la PARTIDA ${n}. ¿Seguro?`)) return { n, nueva: true };
+  }
+}
 </script>
 <script>
 // ===== registro_insp.js =====
@@ -16762,7 +16969,7 @@ function mpRecibir(m) {
       if (!j && MP.rol === 'dueno') return; // todavía no lo dejaron entrar
       { const q = j || sumarJugador(m.de, m.nombre);
         if (q.mapa !== m.mapa) { q.vx = undefined; q.vy = undefined; }
-        Object.assign(q, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, vel: m.v || 2, bici: !!m.b, nombre: m.nombre }); }
+        Object.assign(q, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, vel: m.v || 2, bici: !!m.b, nombre: m.nombre, skin: m.s }); }
       return;
     case 'palanca': // misiones de a dos: se anota ENSEGUIDA cuándo tocó su estatua (js/multi2.js)
       if (j) { (MP.palancas = MP.palancas || {})[m.mision + ':' + m.cual] = { t: Date.now(), de: m.de }; MP.eventos.push(m); }
@@ -16788,7 +16995,7 @@ function mpLatido() {
   const tx = S.moviendo ? S.x + DX[S.dir] : S.x, ty = S.moviendo ? S.y + DY[S.dir] : S.y;
   const pos = `${S.mapa},${tx},${ty},${S.dir}`;
   if (pos !== MP.ultPos || ahora - MP.ultEnvio > 3000) {
-    mpEnviar({ tipo: 'pos', mapa: S.mapa, x: tx, y: ty, dir: S.dir, v: S.bici ? 8 : held.b ? 4 : 2, b: S.bici ? 1 : 0 });
+    mpEnviar({ tipo: 'pos', mapa: S.mapa, x: tx, y: ty, dir: S.dir, v: S.bici ? 8 : held.b ? 4 : 2, b: S.bici ? 1 : 0, s: S.flags.skin || 'feli' });
     MP.ultPos = pos; MP.ultEnvio = ahora;
   }
   for (const j of Object.values(MP.jugadores)) {
@@ -16833,9 +17040,12 @@ function entesMP() {
   }));
 }
 const _palMP = {};
+const FELI_PAL_BASE = { ...PAL.felipe };
 function palJugador(j) {
   const c = COLORES_MP[j.color % COLORES_MP.length];
-  return _palMP[c] || (_palMP[c] = { ...PAL.felipe, id: 'amigo' + c.slice(1), gorra: c, remera: c, raya: '#ffffff' });
+  // Cada amigo se ve con el personaje que eligió (js/inicio.js); el de FELI usa el color de la sala
+  if (j.skin && j.skin !== 'feli' && typeof skinPorId === 'function') { const k = 'skin_' + j.skin; return _palMP[k] || (_palMP[k] = { ...skinPorId(j.skin).pal, id: 'amigo_' + j.skin }); }
+  return _palMP[c] || (_palMP[c] = { ...FELI_PAL_BASE, id: 'amigo' + c.slice(1), gorra: c, remera: c, raya: '#ffffff' });
 }
 function hayJugadorEn(x, y) { return Object.values(MP.jugadores).some(j => j.mapa === S.mapa && j.x === x && j.y === y); }
 
@@ -17988,7 +18198,7 @@ async function batallaMulti(op) {
   const escenaPrevia = S.escena;
   await transicionBatalla();
   const ent = op.entrenador;
-  const equipoRival = op.coop && op.coop.equipoRival ? op.coop.equipoRival : ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, l); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
+  const equipoRival = op.coop && op.coop.equipoRival ? op.coop.equipoRival : ent ? ent.equipo.map(([id, l, extra]) => { const c = crearCriatura(id, op.todos ? l : nivelDif(l, 'ent')); if (extra && extra.hab) c.habForzada = extra.hab; return c; }) : [crearCriatura(op.salvaje[0], op.salvaje[1])];
   if (op.todos) { const r = equipoRival[0]; r.psMax *= op.vidaJefe || 6; r.ps = r.psMax; }
   const nR = op.todos ? 1 : Math.min(2, equipoRival.length);
   bt = {
@@ -19230,6 +19440,7 @@ function spriteChar16(pal, dir, frame) {
     if (pal.peloLargo) P.push(['r', 3.5, 4, 9, dir === 1 ? 7 : 6, pal.pelo]);
     P.push(['r', 4, 9, 8, pal.guardapolvo ? 5 : 4, pal.remera]);
     if (pal.raya) P.push(['r', 6, 9, 1, 4, pal.raya, 'c'], ['r', 9, 9, 1, 4, pal.raya, 'c']);
+    if (pal.cierre && dir === 0) P.push(['r', 7.5, 9, 1, 4, pal.cierre]); // chaqueta con cierre (LUKAS)
     P.push(['r', 3, 9, 1, 3, pal.piel], ['r', 12, 9, 1, 3, pal.piel]);
     if (frame === 0) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
     else if (frame === 1) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 1, pal.pant]);
@@ -19283,7 +19494,8 @@ function pintarPJ(g, pal, dir, frame, x, y, ancho = 16) {
   const suave = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = false;
   const r = v => (g === sc ? Math.round(v * ESC) / ESC : Math.round(v));
-  g.drawImage(img, r(x - 8 * s), r(y - 15 * s), 16 * s, 16 * s);
+  const alto = pal.alto ? 18 : 16; // TOBI es más alto
+  g.drawImage(img, r(x - 8 * s), r(y - (alto - 1) * s), 16 * s, alto * s);
   g.imageSmoothingEnabled = suave;
 }
 </script>

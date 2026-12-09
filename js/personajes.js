@@ -249,6 +249,7 @@ function spriteChar16(pal, dir, frame) {
     if (pal.peloLargo) P.push(['r', 3.5, 4, 9, dir === 1 ? 7 : 6, pal.pelo]);
     P.push(['r', 4, 9, 8, pal.guardapolvo ? 5 : 4, pal.remera]);
     if (pal.raya) P.push(['r', 6, 9, 1, 4, pal.raya, 'c'], ['r', 9, 9, 1, 4, pal.raya, 'c']);
+    if (pal.cierre && dir === 0) P.push(['r', 7.5, 9, 1, 4, pal.cierre]); // chaqueta con cierre (LUKAS)
     P.push(['r', 3, 9, 1, 3, pal.piel], ['r', 12, 9, 1, 3, pal.piel]);
     if (frame === 0) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 2, pal.pant]);
     else if (frame === 1) P.push(['r', 5, 13, 2, 2, pal.pant], ['r', 9, 13, 2, 1, pal.pant]);
@@ -302,6 +303,7 @@ function pintarPJ(g, pal, dir, frame, x, y, ancho = 16) {
   const suave = g.imageSmoothingEnabled;
   g.imageSmoothingEnabled = false;
   const r = v => (g === sc ? Math.round(v * ESC) / ESC : Math.round(v));
-  g.drawImage(img, r(x - 8 * s), r(y - 15 * s), 16 * s, 16 * s);
+  const alto = pal.alto ? 18 : 16; // TOBI es más alto
+  g.drawImage(img, r(x - 8 * s), r(y - (alto - 1) * s), 16 * s, alto * s);
   g.imageSmoothingEnabled = suave;
 }

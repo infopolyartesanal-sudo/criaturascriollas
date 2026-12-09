@@ -102,7 +102,7 @@ function mpRecibir(m) {
       if (!j && MP.rol === 'dueno') return; // todavía no lo dejaron entrar
       { const q = j || sumarJugador(m.de, m.nombre);
         if (q.mapa !== m.mapa) { q.vx = undefined; q.vy = undefined; }
-        Object.assign(q, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, vel: m.v || 2, bici: !!m.b, nombre: m.nombre }); }
+        Object.assign(q, { mapa: m.mapa, x: m.x, y: m.y, dir: m.dir, vel: m.v || 2, bici: !!m.b, nombre: m.nombre, skin: m.s }); }
       return;
     case 'palanca': // misiones de a dos: se anota ENSEGUIDA cuándo tocó su estatua (js/multi2.js)
       if (j) { (MP.palancas = MP.palancas || {})[m.mision + ':' + m.cual] = { t: Date.now(), de: m.de }; MP.eventos.push(m); }
@@ -128,7 +128,7 @@ function mpLatido() {
   const tx = S.moviendo ? S.x + DX[S.dir] : S.x, ty = S.moviendo ? S.y + DY[S.dir] : S.y;
   const pos = `${S.mapa},${tx},${ty},${S.dir}`;
   if (pos !== MP.ultPos || ahora - MP.ultEnvio > 3000) {
-    mpEnviar({ tipo: 'pos', mapa: S.mapa, x: tx, y: ty, dir: S.dir, v: S.bici ? 8 : held.b ? 4 : 2, b: S.bici ? 1 : 0 });
+    mpEnviar({ tipo: 'pos', mapa: S.mapa, x: tx, y: ty, dir: S.dir, v: S.bici ? 8 : held.b ? 4 : 2, b: S.bici ? 1 : 0, s: S.flags.skin || 'feli' });
     MP.ultPos = pos; MP.ultEnvio = ahora;
   }
   for (const j of Object.values(MP.jugadores)) {
@@ -173,9 +173,12 @@ function entesMP() {
   }));
 }
 const _palMP = {};
+const FELI_PAL_BASE = { ...PAL.felipe };
 function palJugador(j) {
   const c = COLORES_MP[j.color % COLORES_MP.length];
-  return _palMP[c] || (_palMP[c] = { ...PAL.felipe, id: 'amigo' + c.slice(1), gorra: c, remera: c, raya: '#ffffff' });
+  // Cada amigo se ve con el personaje que eligió (js/inicio.js); el de FELI usa el color de la sala
+  if (j.skin && j.skin !== 'feli' && typeof skinPorId === 'function') { const k = 'skin_' + j.skin; return _palMP[k] || (_palMP[k] = { ...skinPorId(j.skin).pal, id: 'amigo_' + j.skin }); }
+  return _palMP[c] || (_palMP[c] = { ...FELI_PAL_BASE, id: 'amigo' + c.slice(1), gorra: c, remera: c, raya: '#ffffff' });
 }
 function hayJugadorEn(x, y) { return Object.values(MP.jugadores).some(j => j.mapa === S.mapa && j.x === x && j.y === y); }
 

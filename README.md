@@ -88,6 +88,22 @@ Menú → Equipo → criatura → MOVIMIENTOS.
 - Juntos se ven en el mapa (posición cada 0,4 s). Si están a 3 baldosas o menos, aparece PELEAR en el menú.
 - Peleas entre amigos (`batallaPvP`): cada uno manda su acción por turno; el azar usa una semilla compartida (`azar()` en juego.js) y el dueño manda el estado al final de cada turno. No gastan energía ni dan experiencia; no se usan objetos.
 
+## Inicio, dificultad, velocidad y 3 partidas (js/inicio.js)
+
+- Al prender el juego se elige una de las 3 PARTIDAS: se puede continuar o borrarla y empezar de nuevo. La partida 1 usa el guardado de siempre.
+- Al empezar, la Profe Ceibo pregunta:
+  - si sos CHICO o CHICA;
+  - el personaje: chicos FELI, LUKAS (morocho, chaqueta azul con cierre negro) o TOBI (morocho alto, remera blanca); chicas SOFI, MILI o CATA, de colores más claritos;
+  - el NOMBRE: todos los textos que dicen "Felipe" pasan a decir el nombre elegido;
+  - la DIFICULTAD (`DIFICULTADES`):
+    - FÁCIL: salvajes al 80% del nivel, entrenadores al 90%, EXP x1,6 y los rivales eligen casi siempre al azar;
+    - NORMAL: como siempre;
+    - DIFÍCIL: niveles +10 a 12%, EXP x0,75 y los rivales piensan;
+    - EXTREMO: niveles +20 a 25%, EXP x0,6 y los rivales buscan noquear y saben cuándo subir el ataque o curarse;
+  - las SHINY: difícil (1/400), normal (1/100), fácil (1/20) o TODO EL TIEMPO.
+- MENÚ → OPCIONES → VELOCIDAD: x0,5, x1, x1,5, x2, x2,5 o x3. Queda guardada en el navegador y la música no se acelera.
+- En el multijugador cada amigo se ve con su personaje, y las peleas con amigos usan la IA normal.
+
 ## Mapa general (js/mapa_general.js)
 
 - Se abre desde MENÚ → MAPA (o con el objeto MAPA de la mochila).
