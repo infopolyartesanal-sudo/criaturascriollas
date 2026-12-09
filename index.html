@@ -16897,6 +16897,17 @@ function miNombre() { return S.flags.nombreJugador || 'FELIPE'; }
 function cuantosEnSala() { return 1 + Object.keys(MP.jugadores).length; }
 
 // ---------- Conexión ----------
+// Si falla: o no hay internet (no carga ni la librería), o el servidor de las salas está dormido
+// (Supabase pausa los proyectos gratis que no se usan por unos días) y hay que despertarlo.
+function mensajeErrorSala(e, que) {
+  if (!navigator.onLine || (e && e.message === 'sin internet')) return `No se pudo ${que}: parece que no hay internet. Revisá el wifi y probá de nuevo.`;
+  return `No se pudo ${que}: el SERVIDOR de las salas no responde (puede estar "dormido"). Esperá un minuto y probá de nuevo. Si sigue igual, pedile a un grande que lo despierte.`;
+}
+// Cada vez que se abre el juego se le "toca la puerta" al servidor, así no se duerme mientras lo usan
+function despertarServidor() {
+  try { fetch(MP_URL + '/rest/v1/', { headers: { apikey: MP_CLAVE_PUBLICA } }).catch(() => {}); } catch (e) { /* nada */ }
+}
+setTimeout(despertarServidor, 3000);
 function cargarSDK() {
   if (window.supabase && window.supabase.createClient) return Promise.resolve();
   return new Promise((ok, mal) => {
@@ -17129,7 +17140,7 @@ async function crearSala() {
   if (!clave) return;
   await decir('Abriendo la sala...', { mantener: true });
   try { await mpConectar(signo, clave, 'dueno'); }
-  catch (e) { ui.dialogo = null; await decir('No se pudo abrir la sala. ¿Hay internet?'); return; }
+  catch (e) { ui.dialogo = null; await decir(mensajeErrorSala(e, 'abrir la sala')); return; }
   ui.dialogo = null;
   await decir(`¡Sala abierta! Pasales a tus amigos el SIGNO: ${signo.map(nombreTipo).join(' ')} y la CLAVE: ${clave}.`);
   await decir(`Pueden entrar hasta ${MAX_SALA} jugadores. Cuando alguien quiera entrar, te vamos a preguntar si lo dejás.`);
@@ -17144,7 +17155,7 @@ async function unirseSala() {
   if (!clave) return;
   await decir('Conectando...', { mantener: true });
   try { await mpConectar(signo, clave, 'invitado'); }
-  catch (e) { ui.dialogo = null; await decir('No se pudo conectar. ¿Hay internet?'); return; }
+  catch (e) { ui.dialogo = null; await decir(mensajeErrorSala(e, 'conectar')); return; }
   await decir('Esperando que el dueño de la sala te deje entrar...', { mantener: true });
   let resp = null;
   for (let i = 0; i < 20 && !resp; i++) { // ~60 segundos, repitiendo el pedido
