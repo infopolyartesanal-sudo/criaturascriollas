@@ -222,4 +222,8 @@ const INSPIRACION = {
   bolitan: 'El bicho bolita, que vive debajo de las piedras húmedas de los jardines y se enrolla si lo tocás.',
   blindopodo: 'El bicho bolita (un isópodo) blindado como un tanque medieval o una rueda acorazada.',
   lumifae: 'Las tormentas eléctricas del norte y los zorritos de pelaje brillante.',
+  zorranima: 'El zorro gris criollo, el tramposo de los cuentos del campo, y los espejismos del noroeste.',
+  zorrovelo: 'Don Juan el Zorro, los montes de noche y las encrucijadas donde aparece la Luz Mala.',
+  amuletron: 'Los amuletos de plata y las cintas rojas que se atan para la buena suerte.',
+  amuletron_mala: 'La "mufa": la mala suerte de la que todos se cuidan tocando madera.',
 };

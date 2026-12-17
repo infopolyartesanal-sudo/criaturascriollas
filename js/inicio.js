@@ -66,9 +66,9 @@ function movInteligente(r, de, op) {
   return mejor;
 }
 function calcularDanioEstimado(at, de, M) {
-  const L = at.nivel, a = at.atk * mult(at.et.atk || 0), dd = de.def * mult((de.et && de.et.def) || 0);
+  const L = at.nivel, a = statBat(at, 'atk') * mult(at.et.atk || 0), dd = statBat(de, 'def') * mult((de.et && de.et.def) || 0);
   const base = Math.floor(Math.floor(Math.floor(2 * L / 5 + 2) * M.pot * a / dd) / 50) + 2;
-  return base * (tiposDe(at).includes(M.tipo) ? 1.5 : 1) * eficacia(M.tipo, tiposDe(de)) * 0.92;
+  return base * (tiposDe(at).includes(M.tipo) ? 1.5 : 1) * eficacia(M.tipo, tiposVis(de)) * 0.92;
 }
 
 // ---------- Shiny ----------

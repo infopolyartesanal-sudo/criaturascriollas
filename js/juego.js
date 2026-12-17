@@ -573,7 +573,13 @@ async function pelearSalvajeVisible(c) {
 }
 const _miniCriatura = {};
 // El dibujo de UNA criatura (respeta si es SHINY)
-function spriteDe(m, espalda) { return spriteCriatura(m.id, espalda, m.shiny); }
+function spriteDe(m, espalda) {
+  if (bt && m.et && !ui.equipo) { // en la pelea: disfraz de ZORROVELO y posturas de AMULÉTRON (en los menús se ve la de verdad)
+    if (m.et.disfraz) return spriteCriatura(m.et.disfraz.id, espalda, m.et.disfraz.shiny);
+    if (m.et.postura === 'ataque') return spriteCriatura(m.id + '_ataque', espalda, m.shiny);
+  }
+  return spriteCriatura(m.id, espalda, m.shiny);
+}
 function miniCriatura(id) {
   if (_miniCriatura[id]) return _miniCriatura[id];
   const c = nuevoCanvas(20, 20), x = c.getContext('2d');
@@ -850,6 +856,7 @@ function movsTutor(m) {
   return L;
 }
 async function menuMovimientos(m) {
+  if (esAmuletron(m)) return menuAmuletron(m); // sus movimientos van por postura (js/amuletron.js)
   while (true) {
     const r = await elegir(['NIVEL', 'TUTOR', 'SALIR'], { x: 140, y: 76, w: 96 });
     if (r === 0) await listaMovimientos(m, 'nivel');
@@ -911,6 +918,7 @@ function descMov(M) {
   else if (M.ef === 'def+') extra = 'Sube su DEFENSA.';
   else if (M.ef === 'atk++') extra = 'Sube mucho su ATAQUE.';
   else if (M.ef === 'cura') extra = 'Recupera la mitad de sus PS.';
+  if (M.desc) extra = M.desc;
   if (M.clima) extra = { sol: 'Trae un DÍA SOLEADO por 5 turnos.', lluvia: 'Hace LLOVER por 5 turnos.', nieve: 'Hace NEVAR por 5 turnos.' }[M.clima] || (CLIMAS[M.clima] && CLIMAS[M.clima].corto);
   if (M.campo) extra = 'Arma un ' + CAMPOS[M.campo].nombre + ' por 5 turnos.';
   if (M.prio) extra = (extra ? extra + ' ' : '') + 'Ataca primero.';
@@ -990,8 +998,9 @@ function dibujarDatos(m) {
   txt('HABILIDAD:', 15, 93, { t: 6, c: '#a05020', sombra: null });
   txt(h.nombre.toUpperCase(), 80, 93, { t: 6, c: '#203048', sombra: null });
   if (esHabOculta(m)) txt('OCULTA', 224, 94, { t: 5, c: '#a040a0', sombra: null, al: 'right' });
-  if (m.hab2 && HABILIDADES[m.hab2]) { // DOBLE HABILIDAD: las dos, una por renglón
-    txt('+ ' + HABILIDADES[m.hab2].nombre.toUpperCase(), 80, 101, { t: 6, c: '#6030a0', sombra: null });
+  const otraHab = [esp.habFija, m.hab2].filter(k => HABILIDADES[k]);
+  if (otraHab.length) { // DOBLE HABILIDAD (o la fija de AMULÉTRON): las dos, una por renglón
+    txt('+ ' + otraHab.map(k => HABILIDADES[k].nombre.toUpperCase()).join(' + '), 80, 101, { t: 6, c: '#6030a0', sombra: null });
     envolver(h.desc, 208, 4).slice(0, 1).forEach(l => txt(l, 15, 109, { t: 4, sombra: null, c: '#383838' }));
   } else
   envolver(h.desc, 208, 5).slice(0, 2).forEach((l, i) => txt(l, 15, 102 + i * 7, { t: 5, sombra: null, c: '#383838' }));
@@ -1350,7 +1359,7 @@ function uiTitulo() {
   txt('CRIATURAS', 120, 14, { t: 18, c: '#f8d030', sombra: '#a04020', al: 'center' });
   txt('CRIOLLAS', 120, 38, { t: 18, c: '#6cb4ee', sombra: '#1a3a6a', al: 'center' });
   txt('Una aventura por la Argentina', 120, 62, { t: 6, c: '#203048', sombra: '#ffffff', al: 'center' });
-  txt('VERSIÓN EVENTOS · 08/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
+  txt('VERSIÓN AMULÉTRON · 17/12', 236, 152, { t: 5, c: '#ffffff', sombra: '#203048', al: 'right' });
   if (!ui.menu && (tick >> 5) % 2 === 0) txt('APRETÁ A PARA EMPEZAR', 120, 84, { t: 7, c: '#ffffff', sombra: '#203048', al: 'center' });
 }
 function dibujarIntro() {
@@ -1407,12 +1416,13 @@ function azar() { return bt && bt.rng ? bt.rng() : Math.random(); }
 function mult(etapa) { return etapa >= 0 ? (2 + etapa) / 2 : 2 / (2 - etapa); }
 function calcularDanio(at, de, mv) {
   const L = at.nivel;
-  const a = at.atk * mult(at.et.atk), d = de.def * mult(tieneEf(habDe(at), 'allanamiento') ? Math.min(0, de.et.def) : de.et.def);
+  const a = statBat(at, 'atk') * mult(at.et.atk), d = statBat(de, 'def') * mult(tieneEf(habDe(at), 'allanamiento') ? Math.min(0, de.et.def) : de.et.def);
   let base = Math.floor(Math.floor(Math.floor(2 * L / 5 + 2) * mv.pot * a / d) / 50) + 2;
   const ha = habDe(at), hd = habDe(de);
   const stab = tiposDe(at).includes(mv.tipo) ? (tieneEf(ha, 'adaptable') ? 2 : 1.5) : 1;
   let ef = eficacia(mv.tipo, tiposDe(de));
   if (ef === 0 && tieneEf(ha, 'audaz') && ['NORMAL', 'LUCHA'].includes(mv.tipo)) ef = eficacia(mv.tipo, tiposDe(de).filter(t => t !== 'FANTASMA'));
+  if (mv.espejismo && ef > 0 && ef < 1) ef = 1; // ESPEJISMO ASTRAL: nunca es poco eficaz
   const critico = !tieneEf(hd, 'sinCritico') && !tieneEf(hd, 'capaGlaciar') && azar() < (tieneEf(ha, 'critico') || mv.critAlto ? 1 / 5 : 1 / 16);
   const azarDanio = 0.85 + azar() * 0.15;
   if (ef === 0) return { danio: 0, ef, critico: false };
@@ -1436,6 +1446,7 @@ function calcularDanio(at, de, mv) {
   if (tieneEf(hd, 'pielHelada')) extra *= 0.85;
   if (bt.nieve > 0 && mv.tipo === 'HIELO') extra *= 1.3;
   if (bt.nieve > 0 && tiposDe(de).includes('HIELO')) extra *= 0.75; // con nieve, las de Hielo aguantan mejor
+  if (TIPOS_REALIDAD.includes(mv.tipo) && hayIlusion()) extra *= MULT_REALIDAD; // REALIDAD ALTERNATIVA (js/amuletron.js)
   extra *= multCampo(mv.tipo);
   extra *= multClima(mv.tipo, de); // fenómenos nuevos (js/climas.js)
   if (tieneEf(ha, 'filoRecio') && mv.corta) extra *= 1.5;
@@ -1451,9 +1462,9 @@ function calcularDanio(at, de, mv) {
   return { danio: Math.max(1, Math.floor(base * stab * ef * (critico ? 1.5 : 1) * azarDanio * extra)), ef, critico };
 }
 function nombreBatalla(m) {
-  if (bt.multi && bt.aliados && bt.aliados.includes(m)) return nombreDe(m) + ' aliado';
-  if (m === bt.yo || (bt.multi && esLadoY(m))) return nombreDe(m);
-  return nombreDe(m) + (bt.tipo === 'salvaje' ? ' salvaje' : ' enemigo');
+  if (bt.multi && bt.aliados && bt.aliados.includes(m)) return nombreVis(m) + ' aliado';
+  if (m === bt.yo || (bt.multi && esLadoY(m))) return nombreVis(m);
+  return nombreVis(m) + (bt.tipo === 'salvaje' ? ' salvaje' : ' enemigo');
 }
 
 // transicionBatalla(): ver js/animacion.js (barras negras que se cruzan)
@@ -1497,7 +1508,7 @@ async function batalla(op) {
     bt.entVis = false;
     await sacarRival(equipoRival[0]);
   } else {
-    bt.rival = equipoRival[0]; bt.rival.et = { atk: 0, def: 0, vel: 0 }; bt.ps.r = bt.rival.ps;
+    bt.rival = equipoRival[0]; bt.rival.et = nuevoEt(bt.rival); bt.ps.r = bt.rival.ps;
     bt.rivalVis = true; bt.rDX = 140;
     await fundido(0, 14);
     for (let i = 0; i < 24; i++) { bt.rDX = 140 * (1 - (i + 1) / 24); await esperar(1); }
@@ -1548,7 +1559,7 @@ async function batalla(op) {
       await darExp();
       const sig = bt.equipoRival.find(m => m.ps > 0);
       if (sig) {
-        await decir(`¡${bt.ent.nombre} va a sacar a ${nombreDe(sig)}!`);
+        await decir(`¡${bt.ent.nombre} va a sacar a ${nombreVis(sig)}!`);
         await sacarRival(sig);
       } else { resultado = 'gana'; break turnos; }
     }
@@ -1583,7 +1594,7 @@ async function batalla(op) {
     }
   }
   await fundido(1, 14);
-  for (const m of S.equipo) delete m.et;
+  for (const m of S.equipo) { delete m.et; ponerModoAmuletron(m, 'd'); }
   bt = null;
   ui.dialogo = null;
   if (resultado === 'pierde' && !(op.entrenador && op.entrenador.sinDerrota)) {
@@ -1606,18 +1617,18 @@ async function batalla(op) {
 }
 
 async function sacarRival(m) {
-  bt.rival = m; m.et = { atk: 0, def: 0, vel: 0 }; bt.ps.r = m.ps;
+  bt.rival = m; m.et = nuevoEt(m); bt.ps.r = m.ps;
   bt.rivalVis = true; bt.rDX = 0; bt.rDY = 0; bt.blanco.r = 0;
   await animSalida(m, false); // sale de la boleadora con un destello
-  await decir(`¡${bt.ent.nombre} sacó a ${nombreDe(m)}!`, { auto: 50 });
+  await decir(`¡${bt.ent.nombre} sacó a ${nombreVis(m)}!`, { auto: 50 });
   await alEntrar(m);
 }
 async function sacarPropio(m) {
-  bt.yo = m; m.et = { atk: 0, def: 0, vel: 0 }; bt.ps.y = m.ps;
+  bt.yo = m; m.et = nuevoEt(m); bt.ps.y = m.ps;
   bt.idxMov = 0;
   bt.yoVis = true; bt.yDX = 0; bt.yDY = 0;
   await animSalida(m, true); // Felipe tira la boleadora
-  await decir(`¡Adelante, ${nombreDe(m)}!`, { auto: 40 });
+  await decir(`¡Adelante, ${nombreVis(m)}!`, { auto: 40 });
   await alEntrar(m);
   // La primera criatura rival entra antes que la nuestra: su habilidad se activa ahora
   if (bt.rival && !bt.rival.et.entro) await alEntrar(bt.rival);
@@ -1628,6 +1639,7 @@ async function retirarPropio() {
 }
 async function debilitar(lado) {
   const m = lado === 'r' ? bt.rival : bt.yo;
+  if (m.et) m.et.disfraz = null; // al caer se ve quién era de verdad
   for (let i = 0; i < 16; i++) { if (lado === 'r') bt.rDY = (i + 1) * 4; else bt.yDY = (i + 1) * 4; await esperar(1); }
   if (lado === 'r') bt.rivalVis = false; else bt.yoVis = false;
   await decir(`¡${nombreBatalla(m)} se debilitó!`);
@@ -1678,7 +1690,7 @@ async function menuBatalla() {
 }
 async function menuMovs() {
   bt.menu.modo = 'movs';
-  const sinPP = bt.yo.movs.every(m => m.pp <= 0);
+  const sinPP = !movsUsables(bt.yo).length;
   while (true) {
     await esperar(1);
     const n = bt.yo.movs.length;
@@ -1690,11 +1702,11 @@ async function menuMovs() {
     bt.idxMov = i;
     if (pressed.b) { bt.menu.modo = 'principal'; return null; }
     if (pressed.a) {
-      if (sinPP) { bt.menu = null; await decir(`¡A ${nombreDe(bt.yo)} no le quedan PP!`); return { id: 'forcejeo', pp: 1 }; }
+      if (sinPP) { bt.menu = null; await decir(`¡A ${nombreDe(bt.yo)} no le quedan movimientos para usar!`); return { id: 'forcejeo', pp: 1 }; }
       const mv = bt.yo.movs[i];
-      if (mv.pp <= 0) {
+      if (mv.pp <= 0 || movAnulado(bt.yo, mv.id)) {
         bt.menu = null;
-        await decir('¡No quedan PP para ese movimiento!');
+        await decir(mv.pp <= 0 ? '¡No quedan PP para ese movimiento!' : '¡Ese movimiento está ANULADO por la mufa! Hay que esperar.');
         bt.menu = { texto: `¿Qué hará ${nombreDe(bt.yo)}?`, modo: 'movs' };
         continue;
       }
@@ -1707,7 +1719,7 @@ async function menuMovs() {
 // Después de la criatura que elegiste, atacan TODAS las demás que tengan energía (cada una elige su mejor ataque).
 // REGIOHM, cada dos turnos, suelta un rugido que lastima a todo el equipo.
 function mejorMovContra(m, de) {
-  const op = m.movs.filter(x => x.pp > 0 && MOVS[x.id].pot);
+  const op = movsUsables(m).filter(x => MOVS[x.id].pot);
   if (!op.length) return { id: 'forcejeo', pp: 1 };
   let mejor = op[0], val = -1;
   for (const x of op) {
@@ -1722,7 +1734,7 @@ async function turnoDeTodos() {
   const principal = bt.yo, psPrincipal = bt.ps.y;
   for (const m of S.equipo) {
     if (m === principal || m.ps <= 0 || bt.rival.ps <= 0) continue;
-    if (!m.et) m.et = { atk: 0, def: 0, vel: 0 };
+    if (!m.et) m.et = nuevoEt(m);
     bt.yo = m; bt.ps.y = m.ps;
     await ejecutarMov(m, bt.rival, mejorMovContra(m, bt.rival), 'yo');
   }
@@ -1738,7 +1750,7 @@ async function turnoDeTodos() {
   }
 }
 function elegirMovRival() {
-  const r = bt.rival, op = r.movs.filter(m => m.pp > 0);
+  const r = bt.rival, op = movsUsables(r);
   if (!op.length) return { id: 'forcejeo', pp: 1 };
   // DIFICULTAD: en fácil casi siempre eligen al azar; en difícil y extremo piensan (con amigos se juega en NORMAL)
   const dif = bt.coop || bt.pvp ? DIFICULTADES.normal : dificultad();
@@ -1747,7 +1759,7 @@ function elegirMovRival() {
   let mejor = op[0], val = -1;
   for (const m of op) {
     const M = MOVS[m.id];
-    const v = M.pot ? M.pot * eficacia(M.tipo, tiposDe(bt.yo)) * (tiposDe(r).includes(M.tipo) ? 1.5 : 1) : 20;
+    const v = M.pot ? M.pot * eficacia(M.tipo, tiposVis(bt.yo)) * (tiposDe(r).includes(M.tipo) ? 1.5 : 1) : 20;
     if (v > val) { val = v; mejor = m; }
   }
   return mejor;
@@ -1774,11 +1786,15 @@ async function ejecutarMov(at, de, slot, quien) {
   let M = MOVS[slot.id];
   // REFRIGERACIÓN (Orcub): sus ataques Normales se vuelven de Hielo y pegan un poco más
   if (M.pot && M.tipo === 'NORMAL' && tieneEf(habDe(at), 'refrigeracion')) M = Object.assign({}, M, { tipo: 'HIELO', pot: Math.round(M.pot * 1.2), _refri: true });
+  at.et.escudoMoneda = false;
+  if (movAnulado(at, slot.id)) { await decir(`¡${nombreBatalla(at)} no puede usar ese movimiento: está ANULADO!`, { auto: 45 }); return; }
   if (slot.id !== 'forcejeo') slot.pp--;
-  await decir(`¡${nombreBatalla(at)} usó ${M.nombre.toUpperCase()}!`, { auto: 34 });
-  if (!(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= precClima(M, at)) { await animFalla(at, de); await decir('¡Pero falló!', { auto: 40 }); return; }
+  const falso = movFalso(at, slot); // disfrazado: se ve un movimiento de la criatura copiada
+  await decir(`¡${nombreBatalla(at)} usó ${(falso ? falso.M : M).nombre.toUpperCase()}!`, { auto: 34 });
+  await cambiarPostura(at, M); // AMULÉTRON
+  if (!M.propio && !(M.lluviaSegura && bt.lluvia > 0) && !(M.nieveSegura && bt.nieve > 0) && azar() * 100 >= precClima(M, at)) { await animFalla(at, de); await decir('¡Pero falló!', { auto: 40 }); return; }
   if (M._refri) { await anunciarHab(at); await decir('¡El ataque se volvió de HIELO!', { auto: 40 }); }
-  if (!M.clima && !M.campo) await animarAtaque(at, de, M, slot.id); // efecto del ataque según su tipo (js/animacion.js)
+  if (!M.clima && !M.campo) await animarAtaque(at, de, falso ? falso.M : M, falso ? falso.id : slot.id); // efecto del ataque según su tipo (js/animacion.js)
   if (M.clima || M.campo) { // movimientos de CLIMA y de CAMPO
     if (M.clima) await ponerClima(M.clima); else await ponerCampo(M.campo);
     return;
@@ -1802,6 +1818,7 @@ async function ejecutarMov(at, de, slot, quien) {
   const ladoDe = quien === 'yo' ? 'r' : 'y';
   if (M.pot) {
     const hd = habDe(de);
+    if (await frenaAtaque(at, de, M)) return; // MONEDA ESCUDO, AMULETO DE LA SUERTE y MALEFICIO
     if (tieneEf(hd, 'absorbeFuego') && M.tipo === 'FUEGO') {
       await anunciarHab(de);
       if (de.ps < de.psMax) { de.ps = Math.min(de.psMax, de.ps + Math.ceil(de.psMax / 4)); await animarPS(de); }
@@ -1852,6 +1869,7 @@ async function ejecutarMov(at, de, slot, quien) {
     if (r.ef === 0) { await decir(`No afecta a ${nombreBatalla(de)}...`, { auto: 50 }); return; }
     parpadeo(de, 16);
     await esperar(16);
+    if (await pegaAlSustituto(de, r.danio)) return;
     const lleno = de.ps === de.psMax;
     let aguanto = false;
     if (tieneEf(hd, 'robustez') && lleno && r.danio >= de.ps) { r.danio = de.ps - 1; aguanto = true; }
@@ -1864,6 +1882,7 @@ async function ejecutarMov(at, de, slot, quien) {
     else if (r.ef < 1) await decir('No es muy eficaz...', { auto: 40 });
     if (tieneEf(hd, 'maestroFuego') && r.danio > 0) await decir('¡Maestro de Fuego! El escudo de llamas achicó el golpe.', { auto: 40 });
     await despuesDelGolpe(at, de, M, r.danio);
+    await trasElGolpe(at, de, slot);
     if (slot.id === 'forcejeo' && !tieneEf(habDe(at), 'cabezaRoca')) {
       at.ps = Math.max(0, at.ps - Math.max(1, Math.floor(at.psMax / 4)));
       await animarPS(at);
@@ -1878,6 +1897,7 @@ async function ejecutarMov(at, de, slot, quien) {
     await decir(`¡${nombreBatalla(at)} se tomó unos mates y recuperó energía!`, { auto: 50 });
     return;
   }
+  if (await movEstadoNuevo(at, de, M)) return;
   if (slot.id === 'bolita' && at.et) at.et.bolita = true; // para RUEDA BLINDADA
   const [stat, signo] = [M.ef.slice(0, 3), M.ef[3]];
   let objetivo = signo === '+' ? at : de;
@@ -1893,6 +1913,7 @@ async function ejecutarMov(at, de, slot, quien) {
   }
   const nombreStat = stat === 'atk' ? 'ATAQUE' : 'DEFENSA';
   const cuanto = M.ef.length > 4 ? 2 : 1;
+  if (signo === '-' && conEf(objetivo, 'amuletoSuerte')) { await cambiarEtapa(objetivo, stat, -cuanto); return; } // Rebote de Fortuna
   const nuevo = Math.max(-6, Math.min(6, objetivo.et[stat] + (signo === '+' ? cuanto : -cuanto)));
   if (nuevo === objetivo.et[stat]) { await decir(`¡${nombreStat} de ${nombreBatalla(objetivo)} no puede cambiar más!`, { auto: 50 }); return; }
   if (nuevo < -6 || nuevo > 6) { await decir(`¡${nombreStat} de ${nombreBatalla(objetivo)} no puede cambiar más!`, { auto: 50 }); return; }
@@ -1914,7 +1935,7 @@ async function competitivo(m) {
 }
 
 // ---------- Habilidades en batalla ----------
-function velocidad(m) { return m.vel * mult(m.et.vel || 0); }
+function velocidad(m) { return statBat(m, 'vel') * mult(m.et.vel || 0); }
 function prioridad(m, slot) {
   const M = MOVS[slot.id];
   let p = M.prio || 0;
@@ -1931,6 +1952,7 @@ async function anunciarHab(m) {
 }
 async function cambiarEtapa(m, stat, n, callado) {
   const nombres = { atk: 'ATAQUE', def: 'DEFENSA', vel: 'VELOCIDAD' };
+  if (n < 0 && tieneEf(habDe(m), 'amuletoSuerte')) { await anunciarHab(m); n = -n; } // Rebote de Fortuna: en vez de bajar, sube
   const nuevo = Math.max(-6, Math.min(6, (m.et[stat] || 0) + n));
   if (nuevo === (m.et[stat] || 0)) return;
   m.et[stat] = nuevo;
@@ -1940,6 +1962,7 @@ async function cambiarEtapa(m, stat, n, callado) {
 async function alEntrar(m) {
   if (!bt || m.et.entro) return;
   m.et.entro = true;
+  await avisarIlusion(m); // REALIDAD ALTERNATIVA
   const h = habDe(m);
   const lado = (m === bt.yo || (bt.multi && esLadoY(m))) ? 'y' : 'r';
   // En los combates dobles, Intimidación y compañía les bajan algo a TODOS los rivales que están en el campo
@@ -1954,7 +1977,8 @@ async function alEntrar(m) {
     if (!otro || otro.ps <= 0) { m.et.entro = false; return; } // se activa cuando haya rival
     await anunciarHab(m);
     for (const otro of otros) {
-      if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
+      if (habDe(otro).claves.includes('focoInterno')) await decir(`¡${nombreBatalla(otro)} está tan concentrado que no se asusta!`, { auto: 45 });
+      else if (['cuerpoPuro', 'animaGlacial', 'toxicoAbsorbente'].some(e => tieneEf(habDe(otro), e))) await decir(`¡Pero a ${nombreBatalla(otro)} no le pueden bajar nada!`, { auto: 45 });
       else { await cambiarEtapa(otro, 'atk', -1); await competitivo(otro); }
     }
   } else if (tieneEf(h, 'espadaRuinosa')) {
@@ -1970,6 +1994,7 @@ async function alEntrar(m) {
     await anunciarHab(m);
     limpiarClimas(); bt.nieve = 5;
     await decir('¡Se desató una tormenta de nieve! Los ataques de Hielo pegan más.', { auto: 60 });
+    await climaRompeIlusion();
   } else if (tieneEf(h, 'acoso')) {
     if (!otro || otro.ps <= 0) { m.et.entro = false; return; }
     await anunciarHab(m);
@@ -1981,10 +2006,12 @@ async function alEntrar(m) {
     await anunciarHab(m);
     limpiarClimas(); bt.lluvia = 5;
     await decir('¡Se largó a llover! Los ataques de Agua pegan más y los de Fuego, menos.', { auto: 60 });
+    await climaRompeIlusion();
   } else if (tieneEf(h, 'sequia')) {
     await anunciarHab(m);
     limpiarClimas(); bt.sol = 5;
     await decir('¡Salió un sol que raja la tierra! Los ataques de Fuego, Tierra y Roca pegan más.', { auto: 60 });
+    await climaRompeIlusion();
   } else if (tieneEf(h, 'humedal')) {
     await anunciarHab(m);
     await ponerCampo('humedal');
@@ -2008,8 +2035,7 @@ async function despuesDelGolpe(at, de, M, danio = 0) {
   // TOQUE TÓXICO / TÓXICO ABSORBENTE (habilidad oculta de la familia de Ajolodo, idea de Felipe):
   // al pegar, 30% de envenenar. El envenenado pierde 1/10 de su vida al final de cada turno.
   if (['toqueToxico', 'toxicoAbsorbente'].some(e => tieneEf(ha, e)) && de.ps > 0 && danio > 0 && de.et && !de.et.veneno && Math.random() < 0.3) {
-    const inmune = tiposDe(de).includes('VENENO') || tiposDe(de).includes('ACERO') || tieneEf(habDe(de), 'toxicoAbsorbente') || tieneEf(habDe(de), 'curaNatural');
-    if (!inmune) { await anunciarHab(at); de.et.veneno = true; await decir(`¡${nombreBatalla(de)} quedó ENVENENADO!`, { auto: 45 }); }
+    if (!inmuneEstado(de)) { await anunciarHab(at); de.et.veneno = true; await decir(`¡${nombreBatalla(de)} quedó ENVENENADO!`, { auto: 45 }); }
   }
   if (de.ps > 0) {
     if (tieneEf(hd, 'hervor') && (M.tipo === 'FUEGO' || M.tipo === 'AGUA')) { await anunciarHab(de); await cambiarEtapa(de, 'vel', 2); }
@@ -2038,6 +2064,7 @@ async function despuesDelGolpe(at, de, M, danio = 0) {
   }
 }
 async function finDeTurno() {
+  await finDeTurnoNuevo(); // escudo, anulados y deseo (js/amuletron.js)
   await finTurnoClima(); // fenómenos nuevos (js/climas.js)
   if (bt.sol > 0 && --bt.sol === 0) await decir('El sol fuerte se fue.', { auto: 45 });
   if (bt.lluvia > 0 && --bt.lluvia === 0) await decir('Dejó de llover.', { auto: 45 });
@@ -2063,8 +2090,10 @@ async function finDeTurno() {
     if (tieneEf(h, 'impulso') && (m.et.vel || 0) < 6) { await anunciarHab(m); await cambiarEtapa(m, 'vel', 1); }
     if (tieneEf(h, 'corona')) await coronaInfinito(m);
     if (m.et && m.et.veneno && tieneEf(h, 'mudar') && Math.random() < 1 / 3) { await anunciarHab(m); m.et.veneno = false; await decir(`¡${nombreBatalla(m)} cambió de tela y se sacó el VENENO!`, { auto: 45 }); }
-    if (m.et && m.et.veneno && m.ps > 0) {
-      m.ps = Math.max(0, m.ps - Math.max(1, Math.ceil(m.psMax / 10)));
+    if (m.et && m.et.veneno && m.ps > 0 && tieneEf(h, 'estadoInestado')) {
+      if (!m.et.avisoInestado) { m.et.avisoInestado = true; await anunciarHab(m); await decir(`¡El VENENO no le hace nada a ${nombreBatalla(m)}!`, { auto: 45 }); }
+    } else if (m.et && m.et.veneno && m.ps > 0) {
+      m.ps = Math.max(0, m.ps - Math.max(1, m.et.toxico ? Math.floor(m.psMax * Math.min(15, m.et.toxico++) / 16) : Math.ceil(m.psMax / 10)));
       await animarPS(m);
       await decir(`¡El VENENO lastima a ${nombreBatalla(m)}!`, { auto: 40 });
     }
@@ -2122,6 +2151,7 @@ async function sumarExp(m, gana, peleando) {
 async function aprender(m, mvId) {
   if (m.movs.some(x => x.id === mvId)) return;
   const M = MOVS[mvId];
+  if (esAmuletron(m)) { await decir(`¡${nombreDe(m)} ya puede usar ${M.nombre.toUpperCase()} en MODO ATAQUE! Elegilo en EQUIPO → MOVIMIENTOS.`); return; }
   if (m.movs.length < 4) {
     m.movs.push({ id: mvId, pp: M.pp });
     await decir(`¡${nombreDe(m)} aprendió ${M.nombre.toUpperCase()}!`);
@@ -2216,6 +2246,7 @@ async function revisarEvoluciones() {
   for (const m of S.equipo) {
     const evo = ESPECIES[m.id].evo;
     if (!evo || m.nivel < evo.nivel) continue;
+    if (evo.zorro && !await puedeEvolucionarZorro(m)) continue; // ZORRÁNIMA: de noche y con otra criatura última
     // Algunas evolucionan distinto si son hembra (Sparknight → Lumisprite); se sortea una sola vez
     if (evo.hembra && m.hembra === undefined) m.hembra = Math.random() < 0.5;
     // Tapizor elige su camino: ATAQUE más alto → COBIJOSO; si no, ALMOHADONF (el tanque)
@@ -2265,7 +2296,7 @@ function respiro(fase) { return Math.round((Math.sin(tick / 14 + fase) + 1)); }
 // dibujarBatalla(): ver js/animacion.js (cámara, criaturas animadas y efectos)
 function cajaInfo(m, x, y, w, h, mio) {
   caja(x, y, w, h, 'info');
-  const nv = 'Nv' + m.nivel, nom = nombreDe(m);
+  const nv = 'Nv' + m.nivel, nom = nombreVis(m);
   const tn = nom.length * 7 + nv.length * 7 + 18 <= w ? 7 : nom.length * 6 + nv.length * 6 + 16 <= w ? 6 : 5;
   txt(nom, x + 7, y + 6 + (7 - tn), { t: tn });
   txt(nv, x + w - 7, y + 6 + (7 - Math.max(tn, 6)), { t: Math.max(tn, 6), al: 'right' });
@@ -2273,7 +2304,7 @@ function cajaInfo(m, x, y, w, h, mio) {
   const f = ps / m.psMax;
   txt('PS', x + 9, y + 17, { t: 6, c: '#e09000', sombra: null });
   barra(x + 25, y + 18, w - 34, f, colorPS(f));
-  tiposChicos(tiposDe(m), x + 8, mio ? y + 34 : y + 25, w - 16);
+  tiposChicos(tiposVis(m), x + 8, mio ? y + 34 : y + 25, w - 16);
   if (mio) {
     txt(`${Math.ceil(ps)}/${m.psMax}`, x + w - 8, y + 24, { t: 7, al: 'right' });
     const fe = (m.exp - expPara(m.nivel)) / (expPara(m.nivel + 1) - expPara(m.nivel));
@@ -2306,7 +2337,8 @@ function uiBatalla() {
     caja(156, 112, 84, 48, 'normal');
     bt.yo.movs.forEach((mv, i) => {
       const x = 16 + (i % 2) * 72, y = 124 + Math.floor(i / 2) * 16;
-      txt(MOVS[mv.id].nombre.toUpperCase(), x, y, { t: 7 });
+      const nom = MOVS[mv.id].nombre.toUpperCase();
+      txt(nom, x, y, { t: nom.length > 8 ? Math.max(4, Math.floor(124 / nom.length) / 2) : 7, c: movAnulado(bt.yo, mv.id) ? '#b0a0a0' : '#383838' });
       if (i === bt.idxMov) flecha(x - 9, y);
     });
     const sel = bt.yo.movs[bt.idxMov];
@@ -2814,7 +2846,7 @@ async function mirarHuevos() {
 //  - Si no la tiene: sus habilidades normales cuestan $1.000 y la oculta $2.000.
 //  - Habilidades de OTRAS criaturas: $2.500 (un poco más que la oculta).
 const PRECIO_HAB = { propia: 1000, oculta: 2000, ajena: 2500 };
-const HABS_PROHIBIDAS = ['corona']; // la Corona del Infinito es solo de REGIOHM
+const HABS_PROHIBIDAS = ['corona', 'ensamblajeTactico']; // la Corona del Infinito es solo de REGIOHM
 function opcionesHab2(m) {
   const e = ESPECIES[m.id], actual = habClave(m), conOculta = esHabOculta(m), L = [];
   const propias = [...e.habs, ...(e.habOculta ? [e.habOculta] : [])];
@@ -2953,6 +2985,7 @@ async function usarCopiarHab() {
     if (r < 0) return;
     k = h.claves[r];
   }
+  if (k === 'ensamblajeTactico') { await decir('¡ENSAMBLAJE TÁCTICO solo funciona con el cuerpo de AMULÉTRON!'); return; }
   if (habExclusivaLegendaria(k)) { await decir(`${HABILIDADES[k].nombre.toUpperCase()} es de una criatura LEGENDARIA. ¡Esa no se puede copiar!`); return; }
   const j = await pantallaEquipo({ msg: `¿A cuál le ponés ${HABILIDADES[k].nombre.toUpperCase()}?` });
   if (j < 0) return;
@@ -3056,11 +3089,13 @@ async function ponerClima(clima, callado, turnos = 5) {
   limpiarClimas();
   bt[clima] = turnos;
   await decir(CLIMAS[clima].inicio, { auto: 60 });
+  await climaRompeIlusion();
 }
 async function ponerCampo(campo, callado, turnos = 5) {
   if (bt.campo && bt.campo.tipo === campo && !callado) { await decir(`¡Pero ya hay un ${CAMPOS[campo].nombre}!`, { auto: 45 }); return; }
   bt.campo = { tipo: campo, t: turnos };
   await decir(CAMPOS[campo].inicio, { auto: 60 });
+  await climaRompeIlusion();
 }
 // Lugares con clima o campo propio (solo en rutas, no en gimnasios ni en la Liga)
 const CLIMA_LUGAR = {
@@ -3076,8 +3111,10 @@ const CLIMA_LUGAR = {
 async function climaDelLugar() {
   const L = CLIMA_LUGAR[S.mapa];
   if (!L || bt.todos) return;
+  bt.climaDelLugar = true; // el que ya estaba en el lugar no rompe la ilusión de ZORROVELO
   if (L.clima) await ponerClima(L.clima, true, 99);
   if (L.campo) await ponerCampo(L.campo, true, 99);
+  bt.climaDelLugar = false;
 }
 
 // =====================================================================================

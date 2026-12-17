@@ -87,7 +87,7 @@ function evolucionesDe(id) {
   const e = ESPECIES[id], r = [];
   const add = (a, como) => { const ya = r.find(x => x.a === a); if (ya) ya.como += ' o ' + como; else if (ESPECIES[a]) r.push({ a, como }); };
   if (e.evo && e.evo.a) {
-    const nv = 'nivel ' + e.evo.nivel;
+    const nv = 'nivel ' + e.evo.nivel + (e.evo.nota ? ', ' + e.evo.nota : '');
     if (e.evo.alt) { add(e.evo.a, nv + ', si tiene más ATAQUE'); add(e.evo.alt, nv + ', si tiene más DEFENSA'); }
     else if (e.evo.hembra) { add(e.evo.a, nv + ' (macho)'); add(e.evo.hembra, nv + ' (hembra)'); }
     else add(e.evo.a, nv);
@@ -277,7 +277,7 @@ function dibujarFicha(u, id, E, atrapada) {
   }
 
   if (pag === 'HABILIDAD') {
-    const hs = [...E.habs.map(k => ({ k, oc: false })), ...(E.habOculta ? [{ k: E.habOculta, oc: true }] : [])].filter(h => HABILIDADES[h.k]);
+    const hs = [...E.habs.map(k => ({ k, oc: false })), ...(E.habFija ? [{ k: E.habFija, oc: false }] : []), ...(E.habOculta ? [{ k: E.habOculta, oc: true }] : [])].filter(h => HABILIDADES[h.k]);
     let y = 62;
     for (const h of hs) {
       if (y > 136) break;

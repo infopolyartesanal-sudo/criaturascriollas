@@ -33,7 +33,7 @@ function siluetaC(c, color = '#ffffff') {
   return mp[color] || (mp[color] = silueta(c, color));
 }
 function esFlotante(m) {
-  const t = (ESPECIES[m.id] && ESPECIES[m.id].tipos) || [];
+  const t = tiposVis(m) || [];
   return t.includes('VOLADOR') || t.includes('FANTASMA');
 }
 
@@ -312,6 +312,7 @@ function dibujarBatalla() {
   if (bt.lluvia > 0) { b.fillStyle = 'rgba(70,100,170,0.55)'; for (let i = 0; i < 40; i++) { const x = (i * 53 + tick * 3) % W, y = (i * 29 + tick * 6) % 112; b.fillRect(x, y, 1, 5); } }
   if (bt.nieve > 0) { b.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) { const x = (i * 41 + Math.round(Math.sin((tick + i * 20) / 18) * 4)) % W, y = (i * 23 + tick) % 112; b.fillRect(x, y, 2, 2); } }
   if (bt.sol > 0) { b.globalAlpha = 0.18 + 0.06 * Math.sin(tick / 20); b.fillStyle = '#fff0a0'; b.beginPath(); b.moveTo(0, 0); b.lineTo(70, 0); b.lineTo(0, 90); b.fill(); b.globalAlpha = 1; }
+  if (hayIlusion()) { b.globalAlpha = 0.13 + 0.05 * Math.sin(tick / 25); b.fillStyle = '#7030c0'; b.fillRect(0, 0, W, 112); b.globalAlpha = 1; } // REALIDAD ALTERNATIVA
   particulasClimaBatalla(b, 112); // fenómenos nuevos (js/climas.js)
   if (FX.tinteA > 0.01 && FX.tinte) { b.globalAlpha = FX.tinteA; b.fillStyle = FX.tinte; b.fillRect(0, 0, W, 112); b.globalAlpha = 1; }
 }
@@ -366,7 +367,7 @@ async function animSalida(m, tirar) {
     }
     bt.bola = null;
   }
-  const cols = (ESTILO_TIPO[(ESPECIES[m.id].tipos || ['NORMAL'])[0]] || ESTILO_TIPO.NORMAL).c;
+  const cols = (ESTILO_TIPO[tiposVis(m)[0]] || ESTILO_TIPO.NORMAL).c;
   for (let i = 0; i < 14; i++) {
     const ang = (i / 14) * Math.PI * 2;
     particula({ x: C.x, y: C.y - 4, vx: Math.cos(ang) * 2.2, vy: Math.sin(ang) * 1.6, ax: -Math.cos(ang) * 0.06, vida: 18, tam: 3, forma: 'brillo', color: elegirDe(cols) });
@@ -568,7 +569,7 @@ async function animarAtaque(at, de, M, slotId) {
 }
 // Movimientos sin daño: brillo propio (subir algo o curarse) o algo que le cae al rival
 async function animarEstado(at, de, M, st) {
-  const propio = !de || de === at || M.ef === 'cura' || (M.ef && M.ef[3] === '+');
+  const propio = !de || de === at || M.ef === 'cura' || M.propio || (M.ef && M.ef[3] === '+');
   const quien = propio ? at : de, C = centroDe(quien), a = an(quien);
   enfocar(C, 1.08);
   if (M.ef === 'cura') {

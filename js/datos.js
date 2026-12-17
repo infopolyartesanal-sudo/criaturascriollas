@@ -2210,11 +2210,12 @@ function crearCriatura(id, nivel) {
     m.movs.push({ id: mv, pp: MOVS[mv].pp });
     if (m.movs.length > 4) m.movs.shift();
   }
+  if (esAmuletron(m)) armarAmuletron(m);
   return m;
 }
 function curarCriatura(m) {
   m.ps = m.psMax;
-  for (const mv of m.movs) mv.pp = MOVS[mv.id].pp;
+  for (const mv of [...m.movs, ...(m.otroSet || [])]) mv.pp = MOVS[mv.id].pp;
 }
 function nombreDe(m) { return m.apodo || ESPECIES[m.id].nombre.toUpperCase(); }
 function tiposDe(m) { return (m.et && m.et.tipos) || ESPECIES[m.id].tipos; } // Regiohm cambia de tipo en batalla (m.et.tipos)
@@ -3192,7 +3193,8 @@ function habClave(m) {
 // (con DOBLE HABILIDAD, m.hab2 es la segunda). Las batallas preguntan con tieneEf(h, 'efecto').
 function habDe(m) {
   const k1 = habClave(m), k2 = m.hab2 && HABILIDADES[m.hab2] && m.hab2 !== k1 ? m.hab2 : null;
-  const claves = k2 ? [k1, k2] : [k1];
+  const fija = ESPECIES[m.id].habFija; // Amulétron: Ensamblaje Táctico, además de la de su forma
+  const claves = [k1, ...(fija ? [fija] : []), ...(k2 ? [k2] : [])];
   return Object.assign({}, HABILIDADES[k1], { claves, efs: claves.map(k => HABILIDADES[k].ef), m });
 }
 function tieneEf(h, e) {
@@ -3936,6 +3938,93 @@ ESPECIES.faeve.evoPiedra = Object.assign({}, ESPECIES.faeve.evoPiedra, { piedraT
 OBJETOS.piedraTrueno.desc = 'Una piedra con un rayo adentro. Hace evolucionar a DYNACORE y a FAEVE (en LUMIFAE).';
 HAB_ESPECIE.lumifae = { n: ['veloEspejismo', 'electromotor'], o: 'impulso' };
 for (const id of ['lumifae']) {
+  const h = HAB_ESPECIE[id];
+  ESPECIES[id].habs = h.n;
+  ESPECIES[id].habOculta = h.o || null;
+}
+
+// =====================================================================================
+// ===== ZORRÁNIMA → ZORROVELO y AMULÉTRON (diseños de Felipe, 17/12/2026) =====
+// =====================================================================================
+// Nombres, tipos, habilidades y mecánicas: de Felipe. Estadísticas, niveles de los movimientos y dibujos: elegidos por Claude.
+// Las reglas de batalla están en js/amuletron.js (posturas, ilusión, maleficio, sustituto, deseo, tóxico).
+// Dibujos: tools/dibujos_dic17.js → img/*.png
+Object.assign(MOVS, {
+  espejismo_astral: { nombre: 'Espejismo Astral', tipo: 'FANTASMA', pot: 90, prec: 100, pp: 10, espejismo: true, desc: 'Nunca es "poco eficaz".' },
+  moneda_escudo: { nombre: 'Moneda Escudo', tipo: 'ACERO', pot: 0, prec: 100, pp: 10, prio: 4, ef: 'escudoMoneda', propio: true, desc: 'Frena todo menos sus debilidades.' },
+  moneda_bala: { nombre: 'Moneda Bala', tipo: 'ACERO', pot: 70, prec: 100, pp: 20, desc: 'Pasa a MODO ATAQUE.' },
+  recuperacion: { nombre: 'Recuperación', tipo: 'NORMAL', pot: 0, prec: 100, pp: 10, ef: 'cura', propio: true },
+  deseo: { nombre: 'Deseo', tipo: 'NORMAL', pot: 0, prec: 100, pp: 10, ef: 'deseo', propio: true, desc: 'Cura la mitad en el turno que viene.' },
+  sustituto: { nombre: 'Sustituto', tipo: 'NORMAL', pot: 0, prec: 100, pp: 10, ef: 'sustituto', propio: true, desc: 'Da 1/4 de PS y arma un muñeco.' },
+  toxico: { nombre: 'Tóxico', tipo: 'VENENO', pot: 0, prec: 90, pp: 10, ef: 'toxico', desc: 'Envenena, y duele más cada turno.' },
+});
+Object.assign(HABILIDADES, {
+  realidadAlternativa: { nombre: 'Realidad Alternativa', ef: 'realidadAlternativa', desc: 'Se disfraza de la última criatura del equipo. Mientras dura, FANTASMA, SINIESTRO, PSÍQUICO y HADA pegan 30% más.' },
+  estadoInestado: { nombre: 'Estado Inestado', ef: 'estadoInestado', desc: 'Los problemas de estado, como el VENENO, no le hacen nada.' },
+  ensamblajeTactico: { nombre: 'Ensamblaje Táctico', ef: 'ensamblajeTactico', desc: 'MODO DESCANSO: mucha DEFENSA. MODO ATAQUE: mucho ATAQUE y VELOCIDAD. Cambia según el movimiento.' },
+  amuletoSuerte: { nombre: 'Amuleto de la Suerte', ef: 'amuletoSuerte', desc: 'Si le quieren bajar algo, le sube. Inmune a los problemas de estado y a los ataques FANTASMA.' },
+  maleficio: { nombre: 'Maleficio Ingrávido', ef: 'maleficio', desc: 'Inmune a LUCHA. La mitad de las veces, el ataque que recibe queda anulado por 3 turnos.' },
+});
+HABILIDADES.focoInterno.desc = 'Nada lo distrae: no le hace efecto la Intimidación y, si le pegan un golpe muy eficaz, se vuelve más rápido.';
+Object.assign(ESPECIES, {
+  zorranima: {
+    nombre: 'Zorránima', tipos: ['NORMAL', 'FANTASMA'], base: { ps: 48, atk: 68, def: 48, vel: 78 }, captura: 75, exp: 80,
+    desc: 'el zorrito visión: su collar de neblina imita a otras criaturas para engañar a los que lo persiguen',
+    evo: { nivel: 36, a: 'zorrovelo', zorro: true, nota: 'de noche y con otra criatura última en el equipo' },
+    movs: [[1, 'aranazo'], [1, 'susto'], [6, 'pique'], [12, 'silbido'], [17, 'mordisco'], [22, 'alarido'], [28, 'emboscada'], [34, 'vision'], [42, 'envoltura']],
+    sprite: [['e', 16, 18, 10, 9, '#ececf4']],
+  },
+  zorrovelo: {
+    nombre: 'Zorrovelo', tipos: ['NORMAL', 'FANTASMA'], base: { ps: 70, atk: 120, def: 65, vel: 112 }, captura: 45, exp: 190,
+    desc: 'el espejismo austral: teje una realidad de mentira en las encrucijadas donde aparece la Luz Mala',
+    movs: [[1, 'aranazo'], [1, 'susto'], [6, 'pique'], [12, 'silbido'], [17, 'mordisco'], [22, 'alarido'], [28, 'emboscada'], [34, 'vision'], [36, 'espejismo_astral'], [43, 'polvo_lunar'], [50, 'noche_cerrada'], [58, 'danza_espada']],
+    sprite: [['e', 16, 18, 10, 12, '#ececf4']],
+  },
+  amuletron: {
+    nombre: 'Amulétron', tipos: ['ACERO', 'HADA'], base: { ps: 70, atk: 85, def: 88, vel: 72 }, captura: 45, exp: 180, habFija: 'ensamblajeTactico',
+    desc: 'el amuleto de la BUENA SUERTE: plata pulida y una cinta roja; cerrado es un medallón, abierto es un cíborg',
+    movs: [[1, 'moneda_escudo'], [1, 'moneda_bala']],
+    sprite: [['e', 16, 18, 12, 12, '#e4eaf4']],
+  },
+  amuletron_mala: {
+    nombre: 'Amulétron Mufa', tipos: ['ACERO', 'SINIESTRO'], base: { ps: 70, atk: 85, def: 88, vel: 72 }, captura: 45, exp: 180, habFija: 'ensamblajeTactico',
+    desc: 'el amuleto de la MALA SUERTE: acero negro oxidado, cadenas rotas y un ojo violeta en el centro',
+    movs: [[1, 'moneda_escudo'], [1, 'moneda_bala']],
+    sprite: [['e', 16, 18, 12, 12, '#565264']],
+  },
+});
+// AMULÉTRON: los movimientos 1 y 2 son fijos (Moneda Escudo y Moneda Bala). El 3 y el 4 cambian con la postura:
+// d = set de MODO DESCANSO, a = set de MODO ATAQUE. Cada opción: [nivel, movimiento]. Se eligen en EQUIPO → MOVIMIENTOS.
+const _DEF_AMU = [[1, 'recuperacion'], [1, 'toxico'], [1, 'deseo'], [1, 'sustituto']];
+const SETS_AMULETRON = {
+  amuletron: { d: _DEF_AMU, a: [[1, 'brillo'], [20, 'polvo_lunar'], [44, 'resplandor'], [1, 'garra_metal'], [25, 'puno_hielo'], [30, 'puno_voltio'], [48, 'cabeza_hierro'], [56, 'terremoto']], tipo: 'HADA' },
+  amuletron_mala: { d: _DEF_AMU, a: [[1, 'mordisco'], [20, 'emboscada'], [44, 'tajo_abisal'], [54, 'garra_eclipse'], [1, 'garra_metal'], [30, 'tajo_espectral'], [48, 'cabeza_hierro'], [56, 'terremoto']], tipo: 'SINIESTRO' },
+};
+for (const [id, s] of Object.entries(SETS_AMULETRON)) // así se ven en el REGISTRO
+  ESPECIES[id].movs = [...ESPECIES[id].movs, ...s.d, ...s.a].sort((x, y) => x[0] - y[0]);
+function esAmuletron(m) { return !!m && !!SETS_AMULETRON[m.id]; }
+function armarAmuletron(m) {
+  const s = SETS_AMULETRON[m.id], nuevo = id => ({ id, pp: MOVS[id].pp });
+  const puede = s.a.filter(([nv]) => nv <= m.nivel).map(x => x[1]);
+  const propio = puede.filter(k => MOVS[k].tipo === s.tipo).pop(), otro = puede.filter(k => MOVS[k].tipo !== s.tipo).pop();
+  m.modo = 'd';
+  m.movs = ['moneda_escudo', 'moneda_bala', 'recuperacion', 'toxico'].map(nuevo);
+  m.otroSet = [propio, otro].map(nuevo); // el set de la otra postura (ahora, el de ATAQUE)
+}
+// Cambia los movimientos 3 y 4 por los de la otra postura, guardando los PP
+function ponerModoAmuletron(m, modo) {
+  if (!esAmuletron(m) || m.modo === modo) return false;
+  const guardo = m.movs.slice(2, 4);
+  m.movs = [m.movs[0], m.movs[1], ...m.otroSet];
+  m.otroSet = guardo; m.modo = modo;
+  return true;
+}
+Object.assign(HAB_ESPECIE, {
+  zorranima: { n: ['realidadAlternativa', 'estadoInestado'], o: 'focoInterno' },
+  zorrovelo: { n: ['realidadAlternativa', 'estadoInestado'], o: 'focoInterno' },
+  amuletron: { n: ['amuletoSuerte'] }, amuletron_mala: { n: ['maleficio'] },
+});
+for (const id of ['zorranima', 'zorrovelo', 'amuletron', 'amuletron_mala']) {
   const h = HAB_ESPECIE[id];
   ESPECIES[id].habs = h.n;
   ESPECIES[id].habOculta = h.o || null;

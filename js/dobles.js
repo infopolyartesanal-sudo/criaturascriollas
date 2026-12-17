@@ -36,7 +36,7 @@ function cajaMini(m, x, y, w, mio, marcada) {
   const h = mio ? 26 : 23;
   caja(x, y, w, h, 'info');
   if (marcada) { sc.strokeStyle = '#f08030'; sc.lineWidth = 1.5; rectRed(sc, x + 1, y + 1, w - 2, h - 2, 4); sc.stroke(); }
-  const nom = nombreDe(m), nv = 'Nv' + m.nivel;
+  const nom = nombreVis(m), nv = 'Nv' + m.nivel;
   txt(nom, x + 6, y + 5, { t: nom.length > 10 ? 5 : 6 });
   txt(nv, x + w - 6, y + 5, { t: 6, al: 'right' });
   const ps = m._psv === undefined ? m.ps : m._psv, f = ps / m.psMax;
@@ -87,7 +87,7 @@ async function elegirBlanco(texto) {
 }
 function necesitaBlanco(mv) {
   const M = MOVS[mv.id];
-  if (!M || M.clima || M.campo || M.ef === 'cura') return false;
+  if (!M || M.clima || M.campo || M.ef === 'cura' || M.propio) return false;
   if (!M.pot && M.ef && M.ef[3] === '+') return false;
   return true;
 }
@@ -144,7 +144,7 @@ function accionRival(r) {
   for (const de of blancos) {
     bt.yo = de; bt.rival = r;
     const mv = elegirMovRival(), M = MOVS[mv.id];
-    const v = (M.pot ? M.pot * eficacia(M.tipo, tiposDe(de)) : 25) * (0.7 + azar() * 0.6);
+    const v = (M.pot ? M.pot * eficacia(M.tipo, tiposVis(de)) : 25) * (0.7 + azar() * 0.6);
     if (v > val) { val = v; mejor = { t: 'mov', m: r, lado: 'r', mv, obj: bt.L.y.indexOf(de) }; }
   }
   return mejor;
@@ -166,7 +166,7 @@ function ordenarAcciones(lista) {
 
 // ---------- Entrar, caer y reemplazar ----------
 async function entrarMulti(lado, i, m, texto) {
-  m.et = { atk: 0, def: 0, vel: 0 };
+  m.et = nuevoEt(m);
   m._psv = m.ps; m._oculto = false; m._dy = 0; m._caido = false;
   bt.L[lado][i] = m;
   await animSalida(m, lado === 'y');
@@ -182,6 +182,7 @@ async function revisarCaidos() {
     for (const m of bt.L[lado]) {
       if (!m || m._caido || m.ps > 0) continue;
       m._caido = true;
+      if (m.et) m.et.disfraz = null; // al caer se ve quién era de verdad
       for (let k = 0; k < 14; k++) { m._dy = (k + 1) * 4; await esperar(1); }
       m._oculto = true; m._dy = 0;
       await decir(`¡${nombreBatalla(m)} se debilitó!`);
@@ -205,7 +206,7 @@ async function reemplazos() {
     if (m && !m._oculto) continue;
     const sig = bt.equipoRival.find(x => x.ps > 0 && !bt.L.r.includes(x));
     if (!sig) continue;
-    await entrarMulti('r', i, sig, `¡${bt.ent ? bt.ent.nombre : 'El rival'} sacó a ${nombreDe(sig)}!`);
+    await entrarMulti('r', i, sig, `¡${bt.ent ? bt.ent.nombre : 'El rival'} sacó a ${nombreVis(sig)}!`);
     await alEntrarMulti(sig);
   }
   // Las nuestras: Felipe elige quién entra (si le quedan)
@@ -223,7 +224,7 @@ async function reemplazos() {
       if (S.equipo[idx].ps <= 0) { await decir('¡Esa criatura no tiene energía!'); idx = -1; }
       else if (bt.L.y.includes(S.equipo[idx])) { await decir('¡Esa ya está peleando!'); idx = -1; }
     }
-    await entrarMulti('y', i, S.equipo[idx], `¡Adelante, ${nombreDe(S.equipo[idx])}!`);
+    await entrarMulti('y', i, S.equipo[idx], `¡Adelante, ${nombreVis(S.equipo[idx])}!`);
     await alEntrarMulti(S.equipo[idx]);
     if (bt.coop) bt.coop.miRemp = idx;
   }
@@ -258,10 +259,10 @@ async function batallaMulti(op) {
     bt.entVis = false;
     for (let i = 0; i < nR; i++) await entrarMulti('r', i, equipoRival[i]);
     bt.rival = equipoRival[0];
-    await decir(nR === 2 ? `¡${ent.nombre} sacó a ${nombreDe(equipoRival[0])} y a ${nombreDe(equipoRival[1])}!` : `¡${ent.nombre} sacó a ${nombreDe(equipoRival[0])}!`, { auto: 60 });
+    await decir(nR === 2 ? `¡${ent.nombre} sacó a ${nombreVis(equipoRival[0])} y a ${nombreVis(equipoRival[1])}!` : `¡${ent.nombre} sacó a ${nombreVis(equipoRival[0])}!`, { auto: 60 });
   } else {
     const jefe = equipoRival[0];
-    jefe.et = { atk: 0, def: 0, vel: 0 }; jefe._psv = jefe.ps; bt.L.r[0] = jefe; bt.rival = jefe;
+    jefe.et = nuevoEt(jefe); jefe._psv = jefe.ps; bt.L.r[0] = jefe; bt.rival = jefe;
     jefe._dx = 140;
     await fundido(0, 14);
     for (let i = 0; i < 24; i++) { jefe._dx = 140 * (1 - (i + 1) / 24); await esperar(1); }
@@ -273,16 +274,16 @@ async function batallaMulti(op) {
   if (op.coop) {
     const mia = S.equipo.find(m => m.ps > 0), suya = op.coop.aliados.find(m => m.ps > 0);
     bt.L.y = op.coop.soyDueno ? [mia, suya] : [suya, mia];
-    bt.L.y.forEach(m => { m.et = { atk: 0, def: 0, vel: 0 }; m._psv = m.ps; m._oculto = false; m._caido = false; });
+    bt.L.y.forEach(m => { m.et = nuevoEt(m); m._psv = m.ps; m._oculto = false; m._caido = false; });
     for (const m of bt.L.y) { m._dx = -80; }
     for (let k = 0; k < 12; k++) { bt.L.y.forEach(m => { m._dx = -80 * (1 - (k + 1) / 12); }); await esperar(1); }
-    await decir(`¡Adelante, ${nombreDe(mia)}! ¡Y ${op.coop.nombreAmigo} manda a ${nombreDe(suya)}!`);
+    await decir(`¡Adelante, ${nombreVis(mia)}! ¡Y ${op.coop.nombreAmigo} manda a ${nombreVis(suya)}!`);
   } else {
     const vivas = S.equipo.filter(m => m.ps > 0).slice(0, op.todos ? 6 : 2);
     bt.L.y = new Array(vivas.length).fill(null);
     for (let i = 0; i < vivas.length; i++) await entrarMulti('y', i, vivas[i]);
     if (op.todos) await decir('¡TODO EL EQUIPO sale a pelear junto!');
-    else await decir(vivas.length === 2 ? `¡Adelante, ${nombreDe(vivas[0])} y ${nombreDe(vivas[1])}!` : `¡Adelante, ${nombreDe(vivas[0])}!`);
+    else await decir(vivas.length === 2 ? `¡Adelante, ${nombreVis(vivas[0])} y ${nombreVis(vivas[1])}!` : `¡Adelante, ${nombreVis(vivas[0])}!`);
   }
   // Habilidades al entrar: primero las del rival, después las nuestras (las más rápidas primero)
   for (const m of [...bt.L.r, ...bt.L.y].filter(Boolean).sort((a, c) => velocidad(c) - velocidad(a))) await alEntrarMulti(m);
@@ -324,7 +325,7 @@ async function batallaMulti(op) {
         await decir(`¡Volvé, ${nombreDe(a.m)}!`, { auto: 40 });
         await animRetiro(a.m);
         delete a.m.et;
-        await entrarMulti('y', i, nueva, `¡Adelante, ${nombreDe(nueva)}!`);
+        await entrarMulti('y', i, nueva, `¡Adelante, ${nombreVis(nueva)}!`);
         await alEntrarMulti(nueva);
       } else if (a.t === 'obj') {
         bt.yo = a.m;
@@ -377,7 +378,7 @@ async function cierreBatalla(resultado, op, escenaPrevia) {
     else { await decir('¡A Felipe no le quedan criaturas con energía!'); await decir('Felipe volvió corriendo a casa...'); }
   }
   await fundido(1, 14);
-  for (const m of S.equipo) delete m.et;
+  for (const m of S.equipo) { delete m.et; ponerModoAmuletron(m, 'd'); }
   bt = null;
   ui.dialogo = null;
   if (resultado === 'pierde' && !sinDerrota) {

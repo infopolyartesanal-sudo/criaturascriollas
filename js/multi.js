@@ -486,7 +486,7 @@ async function batallaPvP(equipoRival, nombreRival, semilla, rivalId) {
     if (suya.t === 'cambio') cambios.push(['rival', suya.i]);
     for (const [lado, i] of enOrden(cambios)) {
       if (lado === 'yo') { await decir(`¡Volvé, ${nombreDe(bt.yo)}!`, { auto: 40 }); await retirarPropio(); await sacarPropio(S.equipo[i]); }
-      else { await decir(`¡${nombreRival} hace volver a ${nombreDe(bt.rival)}!`, { auto: 40 }); bt.rivalVis = false; await sacarRival(rivales[i]); }
+      else { await decir(`¡${nombreRival} hace volver a ${nombreVis(bt.rival)}!`, { auto: 40 }); bt.rivalVis = false; await sacarRival(rivales[i]); }
     }
     // Ataques
     const orden = [];
@@ -627,7 +627,7 @@ async function batallaCoop(o, amigoId, equipoAmigo, nombreAmigo, semilla, soyDue
       if (r && r.idx >= 0 && aliados[r.idx]) {
         const i = bt.L.y.findIndex(x => x && aliados.includes(x));
         if (i >= 0 && (bt.L.y[i]._oculto || bt.L.y[i].ps <= 0)) {
-          await entrarMulti('y', i, aliados[r.idx], `¡${nombreAmigo} manda a ${nombreDe(aliados[r.idx])}!`);
+          await entrarMulti('y', i, aliados[r.idx], `¡${nombreAmigo} manda a ${nombreVis(aliados[r.idx])}!`);
           await alEntrarMulti(aliados[r.idx]);
         }
       }

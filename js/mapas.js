@@ -7158,3 +7158,30 @@ MAPAS.pantano.encuentros.lista.push(['bolitan', 10]);
 MAPAS.banado.encuentros.lista.push(['bolitan', 5]);
 MAPAS.ruta23.encuentros.lista.push(['blindopodo', 6]);
 MAPAS.ruta24.encuentros.lista.push(['blindopodo', 6]);
+
+// ===== ZORRÁNIMA y AMULÉTRON (diseños de Felipe, 17/12/2026) =====
+// ZORRÁNIMA: en el camino al TEMPLO DEL ALMA (Valle de las Ánimas), donde se pelea por REGIANIMA. Una espera a la entrada.
+MAPAS.camino_alma.encuentros.lista.push(['zorranima', 8]);
+MAPAS.camino_alma.npcs.push({
+  id: 'zorranima_entrada', x: 9, y: 22, dir: 0, criatura: 'zorranima', tam: 26, visible: () => !S.flags.zorranimaEntrada,
+  hablar: async () => {
+    if (!S.equipo.some(m => m.ps > 0)) { await decir('Un zorrito blanco te mira entre la neblina. Mejor volvé cuando tus criaturas tengan energía.'); return; }
+    await decir('Un zorrito blanco como el humo te mira fijo. Su collar de neblina cambia de forma... ¡y salta a jugar!');
+    const r = await batalla({ salvaje: ['zorranima', 28] });
+    if (r === 'atrapado' || r === 'gana') { S.flags.zorranimaEntrada = true; guardar(); }
+  },
+});
+// AMULÉTRON: en el CALDENAL PAMPEANO (Ruta 11), entre el 3er y el 4to gimnasio. Las dos formas salen en el pasto
+// y hay un amuleto colgado de un caldén: una moneda al aire decide si es el de la buena o el de la mala suerte.
+MAPAS.caldenal.encuentros.lista.push(['amuletron', 5], ['amuletron_mala', 5]);
+MAPAS.caldenal.npcs.push({
+  id: 'amuletron_caldenal', x: 8, y: 11, dir: 0, criatura: 'amuletron', tam: 22, visible: () => !S.flags.amuletronCaldenal,
+  hablar: async () => {
+    if (!S.equipo.some(m => m.ps > 0)) { await decir('Un amuleto de plata con una cinta roja. Se mueve solo... Mejor volvé cuando tus criaturas tengan energía.'); return; }
+    await decir('Entre los caldenes hay un amuleto de plata con una cinta roja. Al tocarlo, salta una MONEDA y gira en el aire...');
+    const mala = Math.random() < 0.5;
+    await decir(mala ? '¡CRUZ! El metal se puso negro y se abrió un ojo violeta. ¡Es la MALA SUERTE!' : '¡CARA! El amuleto brilló con una luz celeste. ¡Es la BUENA SUERTE!');
+    const r = await batalla({ salvaje: [mala ? 'amuletron_mala' : 'amuletron', 38] });
+    if (r === 'atrapado' || r === 'gana') { S.flags.amuletronCaldenal = true; guardar(); }
+  },
+});
