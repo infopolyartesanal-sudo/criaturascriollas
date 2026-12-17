@@ -118,6 +118,9 @@ function mpRecibir(m) {
     case 'palanca': // misiones de a dos: se anota ENSEGUIDA cuándo tocó su estatua (js/multi2.js)
       if (j) { (MP.palancas = MP.palancas || {})[m.mision + ':' + m.cual] = { t: Date.now(), de: m.de }; MP.eventos.push(m); }
       return;
+    case 'chat': // js/chat.js
+      if (j) recibirChat(j, m);
+      return;
     case 'evento': // EVENTO de un guardián gigante (js/multi2.js)
       if (j) { recibirEvento(m); MP.eventos.push(m); }
       return;
@@ -418,6 +421,7 @@ function dibujarEstadoMP() {
     const w = j.nombre.length * 5 + 6;
     sc.fillStyle = 'rgba(20,20,40,0.65)'; sc.fillRect(x - w / 2, y, w, 8);
     txt(j.nombre, x, y + 1, { t: 5, al: 'center', c: COLORES_MP[j.color % COLORES_MP.length] === '#806040' ? '#f8d8a0' : '#ffffff', sombra: null });
+    dibujarGloboChat(j, x, y);
   }
   const w = t.length * 5 + 10;
   sc.fillStyle = 'rgba(30,20,60,0.7)'; sc.fillRect(W - w - 2, 2, w, 10);
